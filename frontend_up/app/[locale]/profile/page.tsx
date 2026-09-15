@@ -467,19 +467,21 @@ export default function ProfilePage() {
                       className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl px-5 transition-all font-medium disabled:opacity-70"
                     />
                   </div>
-                  <div className="space-y-3">
-                    <Label htmlFor="location" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">
-                      {t("location")}
-                    </Label>
-                    <Input
-                      id="locationName"
-                      name="locationName"
-                      value={formData.locationName || ""}
-                      onChange={handleInputChange}
-                      disabled={!isEditing}
-                      className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl px-5 transition-all font-medium disabled:opacity-70"
-                    />
-                  </div>
+                  {user?.role !== 'employer' && (
+                    <div className="space-y-3">
+                      <Label htmlFor="location" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">
+                        {t("location")}
+                      </Label>
+                      <Input
+                        id="locationName"
+                        name="locationName"
+                        value={formData.locationName || ""}
+                        onChange={handleInputChange}
+                        disabled={!isEditing}
+                        className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl px-5 transition-all font-medium disabled:opacity-70"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
@@ -506,28 +508,37 @@ export default function ProfilePage() {
                         <SelectItem value="Other" className="rounded-xl my-1">Other</SelectItem>
                       </SelectContent>
                     </Select>
-                    <div className="space-y-3">
-                      <Label htmlFor="bio" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">
-                        {tCommon("about_me") || "About Me"}
-                      </Label>
-                      {isEditing ? (
-                        <Textarea
-                          id="bio"
-                          name="bio"
-                          value={formData.bio || ""}
-                          onChange={(e) => setFormData((prev: any) => ({ ...prev, bio: e.target.value }))}
-                          className="bg-muted/50 border-border/50 text-foreground min-h-[120px] rounded-2xl px-5 py-4 transition-all font-medium disabled:opacity-70 resize-none focus:ring-2 focus:ring-primary/20"
-                          placeholder="Tell us about yourself..."
-                        />
+                  </div>
+                </div>
+
+                {/* About Me Section - Dedicated & Nicely Visible */}
+                <div className="space-y-3 pt-2">
+                  <Label htmlFor="bio" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-primary" />
+                    {tCommon("about_me") || "About Me"}
+                  </Label>
+                  {isEditing ? (
+                    <Textarea
+                      id="bio"
+                      name="bio"
+                      value={formData.bio || ""}
+                      onChange={(e) => setFormData((prev: any) => ({ ...prev, bio: e.target.value }))}
+                      className="bg-muted/50 border-border/50 text-foreground min-h-[140px] rounded-2xl px-5 py-4 transition-all font-medium disabled:opacity-70 resize-none focus:ring-2 focus:ring-primary/20 leading-relaxed text-base"
+                      placeholder="Tell employers and clients about your background, experience, work ethic, and skills..."
+                    />
+                  ) : (
+                    <div className="bg-muted/30 border border-border/50 rounded-2xl p-6 transition-all hover:border-border/80">
+                      {formData.bio ? (
+                        <p className="text-foreground whitespace-pre-wrap leading-relaxed text-base font-normal">
+                          {formData.bio}
+                        </p>
                       ) : (
-                        <div className="bg-muted/30 border border-border/50 rounded-2xl p-5">
-                          <p className="text-foreground whitespace-pre-wrap leading-relaxed">
-                            {formData.bio || <span className="text-muted-foreground italic">No bio added yet.</span>}
-                          </p>
-                        </div>
+                        <p className="text-muted-foreground italic text-sm">
+                          No bio added yet. Click &quot;Edit Profile&quot; to write a brief introduction about yourself.
+                        </p>
                       )}
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {user.role === "employer" && (

@@ -11,6 +11,7 @@ const geocodeAddress = async (address) => {
       headers: {
         'User-Agent': 'ShramikSeva/1.0 (shramik-seva-app@gmail.com)',
       },
+      timeout: 3000,
     });
 
     if (response.data && response.data.length > 0) {

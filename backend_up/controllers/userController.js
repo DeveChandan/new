@@ -342,8 +342,12 @@ const getUserProfile = async (req, res) => {
 };
 
 const updateUserProfile = async (req, res) => {
-  const user = await User.findById(req.user._id);
-  if (user) {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
     user.name = req.body.name !== undefined ? req.body.name : user.name;
     user.email = req.body.email !== undefined ? req.body.email : user.email;
     if (req.body.password) {
@@ -356,6 +360,7 @@ const updateUserProfile = async (req, res) => {
     user.availability = req.body.availability !== undefined ? req.body.availability : user.availability;
     user.languages = req.body.languages !== undefined ? req.body.languages : user.languages;
     user.locationName = req.body.locationName !== undefined ? req.body.locationName : user.locationName;
+
     if (req.body.city !== undefined) {
       user.city = req.body.city;
     } else if (req.body.locationName) {
@@ -365,17 +370,24 @@ const updateUserProfile = async (req, res) => {
     if (req.body.state !== undefined) {
       user.state = req.body.state;
     }
+
+    // Geocoding: only for workers who require 2dsphere location matching
     if (req.body.coordinates && req.body.coordinates.latitude && req.body.coordinates.longitude) {
       user.location = {
         type: 'Point',
         coordinates: [Number(req.body.coordinates.longitude), Number(req.body.coordinates.latitude)]
       };
-    } else if (req.body.locationName && (!user.location || !user.location.coordinates || user.location.coordinates.length !== 2)) {
-      const location = await geocodeAddress(req.body.locationName);
-      if (location) {
-        user.location = location;
+    } else if (user.role === 'worker' && req.body.locationName && (!user.location || !user.location.coordinates || user.location.coordinates.length !== 2)) {
+      try {
+        const location = await geocodeAddress(req.body.locationName);
+        if (location) {
+          user.location = location;
+        }
+      } catch (geoErr) {
+        console.warn('Geocoding failed during profile update:', geoErr.message);
       }
     }
+
     if (req.body.documents !== undefined) {
       user.documents = req.body.documents;
     }
@@ -385,19 +397,71 @@ const updateUserProfile = async (req, res) => {
     user.gstNumber = req.body.gstNumber !== undefined ? req.body.gstNumber : user.gstNumber;
 
     if (user.role === 'employer' && req.body.companyDetails) {
-      // Convert existing Mongoose subdoc to plain object and merge with incoming data
       const existing = user.companyDetails?.toObject ? user.companyDetails.toObject() : (user.companyDetails || {});
-      const merged = { ...existing, ...req.body.companyDetails };
-      // Strip undefined and null values to prevent Mongoose CastError
-      const cleanDetails = Object.fromEntries(
-        Object.entries(merged).filter(([_, v]) => v !== undefined && v !== null)
-      );
-      user.companyDetails = cleanDetails;
+      const incoming = req.body.companyDetails || {};
+
+      // Deep merge address
+      const existingAddress = existing.address || {};
+      const incomingAddress = incoming.address || {};
+      const mergedAddress = {
+        street: incomingAddress.street !== undefined ? incomingAddress.street : existingAddress.street,
+        city: incomingAddress.city !== undefined ? incomingAddress.city : existingAddress.city,
+        state: incomingAddress.state !== undefined ? incomingAddress.state : existingAddress.state,
+        pincode: incomingAddress.pincode !== undefined ? incomingAddress.pincode : existingAddress.pincode,
+        mapsLink: incomingAddress.mapsLink !== undefined ? incomingAddress.mapsLink : existingAddress.mapsLink,
+      };
+
+      // Deep merge contactPerson
+      const existingContact = existing.contactPerson || {};
+      const incomingContact = incoming.contactPerson || {};
+      const mergedContact = {
+        name: incomingContact.name !== undefined ? incomingContact.name : existingContact.name,
+        designation: incomingContact.designation !== undefined ? incomingContact.designation : existingContact.designation,
+        phone: incomingContact.phone !== undefined ? incomingContact.phone : existingContact.phone,
+        email: incomingContact.email !== undefined ? incomingContact.email : existingContact.email,
+      };
+
+      // Clean foundedYear: ensure valid number or null
+      let foundedYearVal = incoming.foundedYear !== undefined ? incoming.foundedYear : existing.foundedYear;
+      if (foundedYearVal === '' || foundedYearVal === null || foundedYearVal === undefined || isNaN(Number(foundedYearVal))) {
+        foundedYearVal = null;
+      } else {
+        foundedYearVal = Number(foundedYearVal);
+      }
+
+      user.companyDetails = {
+        ...existing,
+        ...incoming,
+        address: mergedAddress,
+        contactPerson: mergedContact,
+        documents: incoming.documents ? { ...existing.documents, ...incoming.documents } : existing.documents,
+        foundedYear: foundedYearVal,
+        verificationStatus: existing.verificationStatus || 'pending',
+        isProfileComplete: existing.isProfileComplete || false,
+      };
+
+      // Sync top-level user.city and user.state from address if available
+      if (mergedAddress.city) user.city = mergedAddress.city;
+      if (mergedAddress.state) user.state = mergedAddress.state;
     }
 
     user.workerType = req.body.workerType !== undefined ? req.body.workerType : user.workerType;
     user.isFresher = req.body.isFresher !== undefined ? req.body.isFresher : user.isFresher;
-    user.gender = req.body.gender !== undefined ? req.body.gender : user.gender;
+
+    // Normalize gender: case-insensitive match for enum ['Male', 'Female', 'Other']
+    if (req.body.gender !== undefined) {
+      if (!req.body.gender || (typeof req.body.gender === 'string' && req.body.gender.trim() === '')) {
+        user.gender = undefined;
+      } else if (typeof req.body.gender === 'string') {
+        const normalized = req.body.gender.trim().charAt(0).toUpperCase() + req.body.gender.trim().slice(1).toLowerCase();
+        if (['Male', 'Female', 'Other'].includes(normalized)) {
+          user.gender = normalized;
+        } else {
+          user.gender = undefined;
+        }
+      }
+    }
+
     user.bio = req.body.bio !== undefined ? req.body.bio : user.bio;
     if (req.body.expectedSalary !== undefined && typeof req.body.expectedSalary === 'object' && req.body.expectedSalary !== null) {
       user.expectedSalary = {
@@ -411,12 +475,22 @@ const updateUserProfile = async (req, res) => {
     if (user.isFresher) {
       user.experience = 0;
     }
+
     const updatedUser = await user.save();
     const token = generateToken(updatedUser._id);
     setTokenCookie(res, token);
-    res.json({ _id: updatedUser._id, name: updatedUser.name, email: updatedUser.email, role: updatedUser.role, companyName: updatedUser.companyName, token });
-  } else {
-    res.status(404).json({ message: 'User not found' });
+
+    // Return the full updated public profile object so clients have fresh data immediately
+    const publicProfile = updatedUser.getPublicProfile ? updatedUser.getPublicProfile() : updatedUser.toObject();
+    publicProfile.token = token;
+    return res.json(publicProfile);
+  } catch (error) {
+    console.error('Error in updateUserProfile:', error);
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors || {}).map(e => e.message);
+      return res.status(400).json({ message: messages.join(', ') || 'Validation error' });
+    }
+    return res.status(500).json({ message: error.message || 'Server error updating profile' });
   }
 };
 

@@ -18,7 +18,7 @@ import { apiClient, getDocumentUrl, openDocumentSafely } from "@/lib/api"
 import { useAuth } from "@/hooks/use-auth"
 import { clearAuthToken } from "@/lib/auth"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { Briefcase, Star, Loader2, LogOut, ArrowLeft, Menu, X, CheckCircle, Copy, Check, Lock, MessageCircle, Phone } from "lucide-react"
+import { Briefcase, Star, Loader2, LogOut, ArrowLeft, Menu, X, CheckCircle, Copy, Check, Lock, MessageCircle, Phone, FileText } from "lucide-react"
 import { useTranslations } from 'next-intl'
 import { SubscriptionModal } from "@/components/SubscriptionModal"
 import { useSubscription } from "@/contexts/SubscriptionContext"
@@ -370,9 +370,12 @@ export default function PublicProfilePage() {
               {profile.role === "worker" && (
                 <div className="space-y-4">
                   {profile.bio && (
-                    <div>
-                      <h3 className="text-xl font-semibold text-foreground mb-4">{tCommon('about_me') || "About Me"}</h3>
-                      <p className="text-muted-foreground whitespace-pre-wrap leading-relaxed">{profile.bio}</p>
+                    <div className="p-6 rounded-2xl bg-muted/30 border border-border/50">
+                      <h3 className="text-lg font-bold text-foreground mb-3 flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        {tCommon('about_me') || "About Me"}
+                      </h3>
+                      <p className="text-foreground/90 whitespace-pre-wrap leading-relaxed text-base">{profile.bio}</p>
                     </div>
                   )}
                   <div>
