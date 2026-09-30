@@ -24,6 +24,7 @@ import { useTranslations } from 'next-intl'
 import { useTranslationLocale } from '@/hooks/useTranslation' // Import translation hook
 import { NotificationBell } from '@/components/NotificationBell' // Import NotificationBell
 import { useNotification } from "@/contexts/NotificationContext"
+import AppNavbar from "@/components/AppNavbar"
 
 export default function WorkerDashboardPage() {
   const t = useTranslations('Dashboard.worker')
@@ -41,7 +42,6 @@ export default function WorkerDashboardPage() {
   const [submittingRating, setSubmittingRating] = useState(false);
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<any>(null)
   const [showApplicationStatusModal, setShowApplicationStatusModal] = useState(false)
@@ -188,123 +188,10 @@ export default function WorkerDashboardPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      {/* Navigation */}
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href="/jobs" className="flex items-center gap-2 group">
-            <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
-            <span className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              {tCommon('appName')}
-            </span>
-          </Link>
-          <div className="flex items-center gap-4">
-            {/* Desktop Navigation */}
-            <div className="hidden sm:flex items-center gap-4">
-              <Link href="/messages">
-                <Button variant="ghost" className="text-foreground hover:bg-accent rounded-full">
-                  {tNav('messages')}
-                </Button>
-              </Link>
-              <Link href="/profile">
-                <Button variant="ghost" className="text-foreground hover:bg-accent rounded-full">
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-              <NotificationBell />
-              <LanguageSwitcher />
-              <ThemeToggle />
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="flex items-center gap-2 bg-transparent text-foreground rounded-full"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('navigation.logout')}
-              </Button>
-            </div>
+      <AppNavbar user={user} />
 
-            <div className="flex items-center gap-2 sm:hidden">
-              <NotificationBell />
-              <ThemeToggle />
-            </div>
 
-            {/* Mobile Menu Button */}
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full sm:hidden"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
 
-      {/* Mobile Navigation Menu (Slider) */}
-      <div
-        className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 sm:hidden transition-opacity duration-300 ${isMobileNavOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        onClick={() => setIsMobileNavOpen(false)}
-      >
-        <div
-          className={`fixed right-0 top-0 h-full w-[280px] bg-card shadow-2xl p-6 transition-transform duration-300 ease-in-out border-l border-border ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-            }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex justify-between items-center mb-8">
-            <span className="font-bold text-lg text-primary">{tCommon('appName')}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => setIsMobileNavOpen(false)}
-            >
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close menu</span>
-            </Button>
-          </div>
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">Navigation</p>
-              <Link href="/messages" onClick={() => setIsMobileNavOpen(false)}>
-                <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                  <MessageSquare className="w-5 h-5 mr-3 text-primary" />
-                  {tNav('messages')}
-                </Button>
-              </Link>
-              <Link href="/profile" onClick={() => setIsMobileNavOpen(false)}>
-                <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                  <Edit2 className="w-5 h-5 mr-3 text-primary" />
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-            </div>
-            <div className="space-y-3 pt-4 border-t border-border">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">Settings</p>
-              <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-muted/50">
-                <span className="text-sm font-medium">Language</span>
-                <LanguageSwitcher />
-              </div>
-              <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-muted/50">
-                <span className="text-sm font-medium">Theme</span>
-                <ThemeToggle />
-              </div>
-            </div>
-            <div className="space-y-3 pt-4 border-t border-border">
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 text-destructive hover:bg-destructive/10 rounded-xl py-6 h-auto"
-              >
-                <LogOut className="w-5 h-5 mr-3" />
-                {tCommon('navigation.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header */}

@@ -166,7 +166,11 @@
             "chatWithEmployer": "Chat with Employer",
             "viewJobOffer": "View Job Offer",
             "viewJobDetails": "View Job Details"
-        }
+        },
+        "male": "ପୁରୁଷ",
+        "female": "ମହିଳା",
+        "other": "ଅନ୍ୟାନ୍ୟ",
+        "yrs": "ବର୍ଷ"
     },
     "Navigation": {
         "home": "ହୋମ୍",
@@ -761,7 +765,8 @@
                 "noReviews": "ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ସମୀକ୍ଷା ନାହିଁ",
                 "viewProfile": "ପ୍ରୋଫାଇଲ୍ ଦେଖନ୍ତୁ",
                 "noSkills": "କୌଣସି ଦକ୍ଷତା ତାଲିକାଭୁକ୍ତ ନାହିଁ",
-                "errorFetch": "ଶ୍ରମିକ ଆଣିବାରେ ବିଫଳ।"
+                "errorFetch": "ଶ୍ରମିକ ଆଣିବାରେ ବିଫଳ।",
+                "negotiable": "ଆଲୋଚନା ସାପେକ୍ଷ"
             },
             "hiredJobsPage": {
                 "title": "ନିଯୁକ୍ତ ଶ୍ରମିକ",
@@ -886,7 +891,9 @@
         "selectJobToHire": "ଦୟାକରି ନିଯୁକ୍ତି ପାଇଁ ଏକ ଚାକିରି ଚୟନ କରନ୍ତୁ।",
         "backToJobs": "ଚାକିରିକୁ ଫେରିଯାନ୍ତୁ",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "ପ୍ରତ୍ୟାଶିତ ଦରମା",
+        "negotiable": "ଆଲୋଚନା ସାପେକ୍ଷ"
     },
     "Messages": {
         "title": "ସନ୍ଦେଶ",
@@ -1524,5 +1531,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "୧୦ମ ଶ୍ରେଣୀରୁ କମ",
+        "10th Pass": "୧୦ମ ପାସ",
+        "12th Pass": "୧୨ଶ ପାସ",
+        "Diploma": "ଡିପ୍ଲୋମା",
+        "Graduate": "ସ୍ନାତକ",
+        "Post Graduate": "ସ୍ନାତକୋତ୍ତର",
+        "below_10th": "୧୦ମ ଶ୍ରେଣୀରୁ କମ",
+        "10th_pass": "୧୦ମ ପାସ",
+        "12th_pass": "୧୨ଶ ପାସ",
+        "diploma": "ଡିପ୍ଲୋମା",
+        "graduate": "ସ୍ନାତକ",
+        "post_graduate": "ସ୍ନାତକୋତ୍ତର"
+    },
+    "Languages": {
+        "Hindi": "ହିନ୍ଦୀ",
+        "English": "ଇଂରାଜୀ",
+        "Bengali": "ବଙ୍ଗାଳୀ",
+        "Marathi": "ମରାଠୀ",
+        "Gujarati": "ଗୁଜରାଟୀ",
+        "Tamil": "ତାମିଲ",
+        "Telugu": "ତେଲୁଗୁ",
+        "Kannada": "କନ୍ନଡ",
+        "Malayalam": "ମାଲାୟାଲମ୍",
+        "Odia": "ଓଡ଼ିଆ",
+        "Punjabi": "ପଞ୍ଜାବୀ",
+        "Assamese": "ଆସାମୀ",
+        "Urdu": "ଉର୍ଦ୍ଦୁ"
     }
 }

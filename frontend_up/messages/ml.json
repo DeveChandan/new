@@ -169,7 +169,11 @@
         "workerId": "തൊഴിലാളി ഐഡി: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "പുരുഷൻ",
+        "female": "സ്ത്രീ",
+        "other": "മറ്റ്",
+        "yrs": "വയസ്സ്"
     },
     "Navigation": {
         "home": "ഹോം",
@@ -769,7 +773,8 @@
                 "noReviews": "ഇതുവരെ അവലോകനങ്ങളൊന്നുമില്ല",
                 "viewProfile": "പ്രൊഫൈൽ കാണുക",
                 "noSkills": "നൈപുണ്യങ്ങൾ ലിസ്റ്റ് ചെയ്തിട്ടില്ല",
-                "errorFetch": "തൊഴിലാളികൾ എടുക്കുന്നതിൽ പരാജയപ്പെട്ടു."
+                "errorFetch": "തൊഴിലാളികൾ എടുക്കുന്നതിൽ പരാജയപ്പെട്ടു.",
+                "negotiable": "ചർച്ച ചെയ്യാവുന്നത്"
             },
             "hiredJobsPage": {
                 "title": "നിയമിച്ച തൊഴിലാളികൾ",
@@ -894,7 +899,9 @@
         "selectJobToHire": "നിയമനത്തിനായി ദയവായി ഒരു ജോലി തിരഞ്ഞെടുക്കുക.",
         "backToJobs": "ജോലികളിലേക്ക് മടങ്ങുക",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "പ്രതീക്ഷിക്കുന്ന ശമ്പളം",
+        "negotiable": "ചർച്ച ചെയ്യാവുന്നത്"
     },
     "Messages": {
         "title": "സന്ദേശങ്ങൾ",
@@ -1532,5 +1539,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "പത്താം ക്ലാസിന് താഴെ",
+        "10th Pass": "എസ്.എസ്.എൽ.സി പാസ്",
+        "12th Pass": "പ്ലസ് ടു പാസ്",
+        "Diploma": "ഡിപ്ലോമ",
+        "Graduate": "ബിരുദധാരി",
+        "Post Graduate": "ബിരുദാനന്തര ബിരുദം",
+        "below_10th": "പത്താം ക്ലാസിന് താഴെ",
+        "10th_pass": "എസ്.എസ്.എൽ.സി പാസ്",
+        "12th_pass": "പ്ലസ് ടു പാസ്",
+        "diploma": "ഡിപ്ലോമ",
+        "graduate": "ബിരുദധാരി",
+        "post_graduate": "ബിരുദാനന്തര ബിരുദം"
+    },
+    "Languages": {
+        "Hindi": "ഹിന്ദി",
+        "English": "ഇംഗ്ലീഷ്",
+        "Bengali": "ബംഗാളി",
+        "Marathi": "മറാത്തി",
+        "Gujarati": "ഗുജറാത്തി",
+        "Tamil": "തമിഴ്",
+        "Telugu": "തെലുങ്ക്",
+        "Kannada": "കന്നഡ",
+        "Malayalam": "മലയാളം",
+        "Odia": "ഒഡിയ",
+        "Punjabi": "പഞ്ചാബി",
+        "Assamese": "ആസാമീസ്",
+        "Urdu": "ഉർദു"
     }
 }

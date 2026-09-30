@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiClient } from "@/lib/api"
+import { useAuth } from "@/hooks/use-auth"
+import AppNavbar from "@/components/AppNavbar"
 import { formatDistanceToNow } from "date-fns"
 import {
     Bell,
@@ -54,6 +56,7 @@ export default function NotificationsPage() {
     const t = useTranslations('Notifications')
     const tCommon = useTranslations('Common')
     const router = useRouter()
+    const { user } = useAuth()
 
     const [notifications, setNotifications] = useState<Notification[]>([])
     const [loading, setLoading] = useState(true)
@@ -127,25 +130,15 @@ export default function NotificationsPage() {
 
     return (
         <div className="min-h-screen bg-background">
-            {/* Sticky header — sits at the top of the viewport scroll context */}
-            <div className="sticky top-0 z-50 bg-background border-b border-border shadow-sm">
+            <AppNavbar user={user} showBack backHref={user?.role === 'employer' ? '/dashboard/employer' : '/dashboard/worker'} backText="Dashboard" />
+            <div className="bg-card/40 border-b border-border shadow-sm">
                 <div className="container mx-auto max-w-4xl px-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-4 pb-3 gap-3">
-                        <div className="flex items-center gap-3">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => router.back()}
-                                className="rounded-full shrink-0"
-                            >
-                                <ArrowLeft className="h-5 w-5" />
-                            </Button>
-                            <div>
-                                <h1 className="text-2xl font-bold">{t('title')}</h1>
-                                <p className="text-muted-foreground text-sm">
-                                    {unreadCount > 0 ? t('unreadCount', { count: unreadCount }) : t('allCaughtUp')}
-                                </p>
-                            </div>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-6 pb-4 gap-4">
+                        <div>
+                            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{t('title')}</h1>
+                            <p className="text-muted-foreground text-sm font-medium mt-0.5">
+                                {unreadCount > 0 ? t('unreadCount', { count: unreadCount }) : t('allCaughtUp')}
+                            </p>
                         </div>
                         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                             {unreadCount > 0 && (

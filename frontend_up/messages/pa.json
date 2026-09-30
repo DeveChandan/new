@@ -172,7 +172,11 @@
         "workerId": "ਕਰਮਚਾਰੀ ਆਈਡੀ: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "ਪੁਰਸ਼",
+        "female": "ਔਰਤ",
+        "other": "ਹੋਰ",
+        "yrs": "ਸਾਲ"
     },
     "Navigation": {
         "home": "ਹੋਮ",
@@ -817,7 +821,8 @@
                 "selectJobPlaceholder": "ਨੌਕਰੀ ਚੁਣੋ...",
                 "clearSelection": "ਚੋਣ ਸਾਫ਼ ਕਰੋ",
                 "recommendationMode": "ਸਿਫਾਰਸ਼ ਮੋਡ ਚਾਲੂ ਹੈ",
-                "recommendationDescription": "ਇਸ ਨੌਕਰੀ ਦੀਆਂ ਲੋੜਾਂ (ਭੂਮਿਕਾ, ਸਥਾਨ, ਹੁਨਰ) 'ਤੇ ਅਧਾਰਤ ਵਰਕਰ ਸਿਫਾਰਸ਼ਾਂ ਦਿਖਾ ਰਿਹਾ ਹੈ।"
+                "recommendationDescription": "ਇਸ ਨੌਕਰੀ ਦੀਆਂ ਲੋੜਾਂ (ਭੂਮਿਕਾ, ਸਥਾਨ, ਹੁਨਰ) 'ਤੇ ਅਧਾਰਤ ਵਰਕਰ ਸਿਫਾਰਸ਼ਾਂ ਦਿਖਾ ਰਿਹਾ ਹੈ।",
+                "negotiable": "ਗੱਲਬਾਤ ਯੋਗ"
             },
             "hiredJobsPage": {
                 "title": "ਨਿਯੁਕਤ ਕੀਤੇ ਕਰਮਚਾਰੀ",
@@ -942,7 +947,9 @@
         "selectJobToHire": "ਕਿਰਪਾ ਕਰਕੇ ਨਿਯੁਕਤੀ ਲਈ ਨੌਕਰੀ ਚੁਣੋ।",
         "backToJobs": "ਨੌਕਰੀਆਂ ਵੱਲ ਵਾਪਸ",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "ਉਮੀਦ ਕੀਤੀ ਤਨਖਾਹ",
+        "negotiable": "ਗੱਲਬਾਤ ਯੋਗ"
     },
     "Messages": {
         "title": "ਸੁਨੇਹੇ",
@@ -1580,5 +1587,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "10ਵੀਂ ਤੋਂ ਘੱਟ",
+        "10th Pass": "10ਵੀਂ ਪਾਸ",
+        "12th Pass": "12ਵੀਂ ਪਾਸ",
+        "Diploma": "ਡਿਪਲੋਮਾ",
+        "Graduate": "ਗ੍ਰੈਜੂਏਟ",
+        "Post Graduate": "ਪੋਸਟ ਗ੍ਰੈਜੂਏਟ",
+        "below_10th": "10ਵੀਂ ਤੋਂ ਘੱਟ",
+        "10th_pass": "10ਵੀਂ ਪਾਸ",
+        "12th_pass": "12ਵੀਂ ਪਾਸ",
+        "diploma": "ਡਿਪਲੋਮਾ",
+        "graduate": "ਗ੍ਰੈਜੂਏਟ",
+        "post_graduate": "ਪੋਸਟ ਗ੍ਰੈਜੂਏਟ"
+    },
+    "Languages": {
+        "Hindi": "ਹਿੰਦੀ",
+        "English": "ਅੰਗਰੇਜ਼ੀ",
+        "Bengali": "ਬੰਗਾਲੀ",
+        "Marathi": "ਮਰਾਠੀ",
+        "Gujarati": "ਗੁਜਰਾਤੀ",
+        "Tamil": "ਤਮਿਲ",
+        "Telugu": "ਤੇਲਗੂ",
+        "Kannada": "ਕੰਨੜ",
+        "Malayalam": "ਮਲਿਆਲਮ",
+        "Odia": "ਉੜੀਆ",
+        "Punjabi": "ਪੰਜਾਬੀ",
+        "Assamese": "ਅਸਾਮੀ",
+        "Urdu": "ਉਰਦੂ"
     }
 }

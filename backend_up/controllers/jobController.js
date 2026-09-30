@@ -206,11 +206,11 @@ const getJobs = async (req, res) => {
     }
   }
 
-  const count = await Job.countDocuments(query);
-
   let jobsQuery = Job.find(query)
     .populate('employer', 'name companyName')
-    .skip(pageSize * (page - 1));
+    .sort({ createdAt: -1 })
+    .skip(pageSize * (page - 1))
+    .lean();
 
   // Apply limit if provided (for recommendations)
   if (limit) {
@@ -219,7 +219,11 @@ const getJobs = async (req, res) => {
     jobsQuery = jobsQuery.limit(pageSize);
   }
 
-  const jobs = await jobsQuery;
+  // Execute count and find concurrently for 2x faster execution
+  const [count, jobs] = await Promise.all([
+    Job.countDocuments(query),
+    jobsQuery
+  ]);
 
   // Translation support
   const locale = getLocale(req);
@@ -230,14 +234,19 @@ const getJobs = async (req, res) => {
     );
   }
 
+  // Cache public catalog browsing for 15s to reduce repeat API hits
+  if (!keyword && !skills) {
+    res.set('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  }
+
   res.json({ jobs: translatedJobs, page, pages: Math.ceil(count / pageSize) });
 };
 
 const getJobById = async (req, res) => {
   const job = await Job.findById(req.params.id)
     .populate('employer', 'name companyName businessType rating companyDetails')
-    .populate('workers.workerId', 'name location locationName rating profilePicture')
-    .populate('applicants', 'name availability rating profilePicture');
+    .populate('workers.workerId', 'name location locationName rating profilePicture experience isFresher workerType skills mobile')
+    .populate('applicants', 'name availability rating profilePicture experience isFresher workerType skills mobile');
 
   if (job) {
     let jobObj = job.toObject ? job.toObject() : { ...job };
@@ -637,7 +646,7 @@ const getAssignedJobs = async (req, res) => {
 const getHiredJobsForEmployer = async (req, res) => {
   try {
     const hiredJobs = await Job.find({ employer: req.user._id, 'workers.workerId': { $exists: true } })
-      .populate('workers.workerId', 'name email mobile rating workerType skills profilePicture')
+      .populate('workers.workerId', 'name email mobile rating workerType skills profilePicture experience isFresher locationName')
       .populate('employer', 'name companyName')
       .sort({ createdAt: -1 });
 
@@ -697,7 +706,7 @@ const rejectApplicant = async (req, res) => {
 const getEmployerJobs = async (req, res) => {
   try {
     const jobs = await Job.find({ employer: req.user._id })
-      .populate('applicants', 'name email availability')
+      .populate('applicants', 'name email mobile availability rating profilePicture experience isFresher workerType skills')
       .sort({ createdAt: -1 });
 
     const locale = getLocale(req);

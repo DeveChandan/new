@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { apiClient } from "@/lib/api"
 import { useAuth } from "@/hooks/use-auth"
-import { Loader2, ArrowLeft, CheckCircle, XCircle, User, Mail, Phone } from "lucide-react"
+import { Loader2, ArrowLeft, CheckCircle, XCircle, User, Mail, Phone, GraduationCap, Languages, IndianRupee } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs" // Import Tabs components
 import { useTranslations } from 'next-intl'
@@ -16,6 +16,8 @@ import { useTranslations } from 'next-intl'
 export default function JobApplicantsPage() {
   const t = useTranslations('Dashboard.employer')
   const tCommon = useTranslations('Common')
+  const tQual = useTranslations('Qualifications')
+  const tLang = useTranslations('Languages')
   const router = useRouter()
   const params = useParams()
   const { user, isLoading: authLoading } = useAuth()
@@ -149,8 +151,24 @@ export default function JobApplicantsPage() {
                     {filteredApplicants.map((application: any) => (
                       <Card key={application._id} className="p-4 border border-border/50 bg-muted/20">
                         <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-semibold text-lg text-foreground">{application.worker?.name}</h3>
-                          <span className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${application.status === 'pending' ? 'bg-blue-500/20 text-blue-600' :
+                          <div>
+                            <h3 className="font-semibold text-lg text-foreground">{application.worker?.name}</h3>
+                            <div className="flex flex-wrap gap-1.5 mt-1">
+                              {application.worker?.qualification && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                                  <GraduationCap className="w-3 h-3" />
+                                  {tQual.has(application.worker.qualification) ? tQual(application.worker.qualification) : application.worker.qualification}
+                                </span>
+                              )}
+                              {(application.worker?.age || application.worker?.gender) && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
+                                  <User className="w-3 h-3" />
+                                  {[application.worker?.age ? `${application.worker.age} ${tCommon.has('yrs') ? tCommon('yrs') : 'yrs'}` : null, application.worker?.gender ? (tCommon.has(application.worker.gender.toLowerCase()) ? tCommon(application.worker.gender.toLowerCase()) : (application.worker.gender.charAt(0).toUpperCase() + application.worker.gender.slice(1))) : null].filter(Boolean).join(' • ')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`px-3 py-1 rounded-full text-xs font-medium capitalize shrink-0 ${application.status === 'pending' ? 'bg-blue-500/20 text-blue-600' :
                               application.status === 'offered' ? 'bg-yellow-500/20 text-yellow-600' :
                                 application.status === 'hired' ? 'bg-green-500/20 text-green-600' :
                                   application.status === 'rejected' ? 'bg-red-500/20 text-red-600' :
@@ -160,6 +178,24 @@ export default function JobApplicantsPage() {
                           </span>
                         </div>
                         <div className="text-sm text-muted-foreground space-y-1">
+                          {application.worker?.qualification && (
+                            <p className="flex items-center gap-1">
+                              <GraduationCap className="w-4 h-4 text-primary shrink-0" /> Qualification: <span className="text-foreground font-medium">{tQual.has(application.worker.qualification) ? tQual(application.worker.qualification) : application.worker.qualification}</span>
+                            </p>
+                          )}
+                          {application.worker?.languages && application.worker.languages.length > 0 && (
+                            <div className="flex items-center gap-1">
+                              <Languages className="w-4 h-4 text-primary shrink-0" />
+                              <span>Languages:</span>
+                              <div className="flex flex-wrap gap-1 ml-1">
+                                {application.worker.languages.map((lang: string, idx: number) => (
+                                  <span key={idx} className="text-[11px] px-1.5 py-0.5 bg-muted rounded font-medium text-foreground">
+                                    {tLang.has(lang) ? tLang(lang) : lang}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                           <p className="flex items-center gap-1"><Mail className="w-4 h-4" /> {application.worker?.email}</p>
                           <p className="flex items-center gap-1"><Phone className="w-4 h-4" /> {application.worker?.mobile}</p>
                           <p className="flex items-center gap-1">
@@ -220,8 +256,24 @@ export default function JobApplicantsPage() {
                     {filteredApplicants.map((application: any) => (
                       <Card key={application._id} className="p-4 border border-border/50 bg-muted/20">
                         <div className="flex items-center justify-between mb-2">
-                          <h3 className="font-semibold text-lg text-foreground">{application.worker?.name}</h3>
-                          <span className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${application.status === 'pending' ? 'bg-blue-500/20 text-blue-600' :
+                          <div>
+                            <h3 className="font-semibold text-lg text-foreground">{application.worker?.name}</h3>
+                            <div className="flex flex-wrap gap-1.5 mt-1">
+                              {application.worker?.qualification && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                                  <GraduationCap className="w-3 h-3" />
+                                  {tQual.has(application.worker.qualification) ? tQual(application.worker.qualification) : application.worker.qualification}
+                                </span>
+                              )}
+                              {(application.worker?.age || application.worker?.gender) && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
+                                  <User className="w-3 h-3" />
+                                  {[application.worker?.age ? `${application.worker.age} ${tCommon.has('yrs') ? tCommon('yrs') : 'yrs'}` : null, application.worker?.gender ? (tCommon.has(application.worker.gender.toLowerCase()) ? tCommon(application.worker.gender.toLowerCase()) : (application.worker.gender.charAt(0).toUpperCase() + application.worker.gender.slice(1))) : null].filter(Boolean).join(' • ')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className={`px-3 py-1 rounded-full text-xs font-medium capitalize shrink-0 ${application.status === 'pending' ? 'bg-blue-500/20 text-blue-600' :
                               application.status === 'offered' ? 'bg-yellow-500/20 text-yellow-600' :
                                 application.status === 'hired' ? 'bg-green-500/20 text-green-600' :
                                   application.status === 'rejected' ? 'bg-red-500/20 text-red-600' :
@@ -231,6 +283,33 @@ export default function JobApplicantsPage() {
                           </span>
                         </div>
                         <div className="text-sm text-muted-foreground space-y-1">
+                          {application.worker?.qualification && (
+                            <p className="flex items-center gap-1">
+                              <GraduationCap className="w-4 h-4 text-primary shrink-0" /> Qualification: <span className="text-foreground font-medium">{tQual.has(application.worker.qualification) ? tQual(application.worker.qualification) : application.worker.qualification}</span>
+                            </p>
+                          )}
+                          {application.worker?.languages && application.worker.languages.length > 0 && (
+                            <div className="flex items-center gap-1">
+                              <Languages className="w-4 h-4 text-primary shrink-0" />
+                              <span>Languages:</span>
+                              <div className="flex flex-wrap gap-1 ml-1">
+                                {application.worker.languages.map((lang: string, idx: number) => (
+                                  <span key={idx} className="text-[11px] px-1.5 py-0.5 bg-muted rounded font-medium text-foreground">
+                                    {tLang.has(lang) ? tLang(lang) : lang}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          <p className="flex items-center gap-1">
+                            <IndianRupee className="w-4 h-4 text-emerald-600 shrink-0" /> Expected Salary: <span className="text-foreground font-semibold">
+                              {application.worker?.expectedSalary && (Number(application.worker.expectedSalary.min) > 0 || Number(application.worker.expectedSalary.max) > 0)
+                                ? `${application.worker.expectedSalary.min > 0 && application.worker.expectedSalary.max > 0 ? `₹${Number(application.worker.expectedSalary.min).toLocaleString('en-IN')} – ₹${Number(application.worker.expectedSalary.max).toLocaleString('en-IN')}` : application.worker.expectedSalary.min > 0 ? `₹${Number(application.worker.expectedSalary.min).toLocaleString('en-IN')}` : `Up to ₹${Number(application.worker.expectedSalary.max).toLocaleString('en-IN')}`} / ${application.worker.expectedSalary.period === 'daily' ? 'day' : application.worker.expectedSalary.period === 'hourly' ? 'hr' : 'mo'}`
+                                : application.worker?.hourlyRate && Number(application.worker.hourlyRate) > 0
+                                  ? `₹${application.worker.hourlyRate}/hr`
+                                  : 'Negotiable'}
+                            </span>
+                          </p>
                           <p className="flex items-center gap-1"><Mail className="w-4 h-4" /> {application.worker?.email}</p>
                           <p className="flex items-center gap-1"><Phone className="w-4 h-4" /> {application.worker?.mobile}</p>
                           <p className="flex items-center gap-1">

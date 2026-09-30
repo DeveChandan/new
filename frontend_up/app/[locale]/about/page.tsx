@@ -2,11 +2,11 @@
 
 import { Link, useRouter } from "@/navigation"
 import { motion } from "framer-motion"
-import { ArrowLeft, Users, Shield, Target, Heart, Building2, MapPin, Phone, Mail, Globe } from "lucide-react"
+import { Users, Shield, Target, Heart, Building2, MapPin, Phone, Mail, Globe } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import PublicNavbar from "@/components/PublicNavbar"
 
 export default function AboutPage() {
-    const router = useRouter()
     return (
         <div className="min-h-screen bg-background overflow-x-clip">
             {/* Decorative Background */}
@@ -16,19 +16,7 @@ export default function AboutPage() {
             </div>
 
             {/* Navigation */}
-            <nav className="sticky top-0 w-full bg-background/60 backdrop-blur-xl border-b border-border z-50">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-                    <Link href="/" className="flex items-center gap-2 group">
-                        <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
-                        <span className="text-2xl font-bold bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent tracking-tight">
-                            Shramik Seva
-                        </span>
-                    </Link>
-                    <Button variant="ghost" className="gap-2" onClick={() => router.back()}>
-                        <ArrowLeft className="w-4 h-4" /> Back
-                    </Button>
-                </div>
-            </nav>
+            <PublicNavbar showBack />
 
             {/* Hero */}
             <section className="relative pt-16 pb-12 sm:pt-24 sm:pb-16 px-4 sm:px-6 lg:px-8 z-10">

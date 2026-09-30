@@ -1,4 +1,5 @@
 const rateLimit = require('express-rate-limit');
+const { getClientIp } = require('../utils/clientIp');
 
 /**
  * Standard factory defaults for all rate limiters
@@ -82,7 +83,7 @@ const createLimiter = ({
         legacyHeaders: false,  // Disable X-RateLimit-* headers
         skip: () => process.env.NODE_ENV === 'test',
         skipSuccessfulRequests,
-        keyGenerator: keyGenerator || ((req) => req.user?._id?.toString() || req.ip),
+        keyGenerator: keyGenerator || ((req) => req.user?._id?.toString() || getClientIp(req) || 'unknown'),
         handler: (req, res, next, options) => {
             const retryAfter = Math.ceil(windowMs / 1000);
             res.status(options.statusCode || 429).json({
@@ -114,7 +115,7 @@ const otpLimiter = createLimiter({
     windowMs: 10 * 60 * 1000,
     limitKey: 'otpMax',
     defaultMax: DEFAULT_RATE_LIMITS.otpMax,
-    keyGenerator: (req) => `otp:${(req.body?.mobile || req.ip || 'unknown').toString().trim()}`,
+    keyGenerator: (req) => `otp:${(req.body?.mobile || getClientIp(req) || 'unknown').toString().trim()}`,
     message: 'Too many OTP requests for this number. Please wait 10 minutes before requesting again.',
 });
 
@@ -126,7 +127,7 @@ const authLimiter = createLimiter({
     limitKey: 'authMax',
     defaultMax: DEFAULT_RATE_LIMITS.authMax,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => `auth:${(req.body?.mobile || req.body?.email || req.ip || 'unknown').toString().trim()}`,
+    keyGenerator: (req) => `auth:${(req.body?.mobile || req.body?.email || getClientIp(req) || 'unknown').toString().trim()}`,
     message: 'Too many failed login attempts. Please try again after 15 minutes.',
 });
 

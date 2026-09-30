@@ -60,7 +60,11 @@
             "dashboard": "Dashboard",
             "jobs": "Jobs",
             "hireTalent": "Hire Talent",
-            "postJob": "Post Job"
+            "postJob": "Post Job",
+            "messages": "Messages",
+            "subscriptions": "Subscriptions",
+            "settings": "Settings",
+            "notifications": "Notifications"
         },
         "labels": {
             "name": "Name",
@@ -185,7 +189,11 @@
         },
         "employees": "Employee Count",
         "founded_year": "Founded Year",
-        "workRate": "Work Rate"
+        "workRate": "Work Rate",
+        "male": "Male",
+        "female": "Female",
+        "other": "Other",
+        "yrs": "yrs"
     },
     "Navigation": {
         "home": "Home",
@@ -393,7 +401,11 @@
                 "pinpointLocation": "Please pinpoint your work location on the map.",
                 "enterRecruiterName": "Please enter recruiter / contact person name.",
                 "enterValidBusinessEmail": "Please enter a valid business email address.",
-                "enterCompanyName": "Please enter your company or business name."
+                "enterCompanyName": "Please enter your company or business name.",
+                "ageRequired": "Please enter a valid age (14-100 years).",
+                "qualificationRequired": "Please select your education / qualification.",
+                "languagesRequired": "Please select at least one language known.",
+                "expectedSalaryRequired": "Please enter your minimum expected salary."
             },
             "selectSkills": "Select skills",
             "noWorkerTypeSelected": "No worker type selected",
@@ -844,6 +856,11 @@
                 "noWorkers": "No Workers",
                 "hourlyRateValue": "₹{rate}/hr",
                 "hourlyRate": "Hourly Rate",
+                "qualification": "Qualification",
+                "education": "Education",
+                "age": "Age",
+                "languages": "Languages Known",
+                "languagesKnown": "Languages Known",
                 "notSpecified": "Not Specified",
                 "noReviews": "No Reviews",
                 "viewProfile": "View Profile",
@@ -854,7 +871,8 @@
                 "selectJobPlaceholder": "Choose a job...",
                 "clearSelection": "Clear Selection",
                 "recommendationMode": "Recommendation Mode Active",
-                "recommendationDescription": "Showing personalized worker recommendations based on this job's requirements (Role, Location, Skills)."
+                "recommendationDescription": "Showing personalized worker recommendations based on this job's requirements (Role, Location, Skills).",
+                "negotiable": "Negotiable"
             },
             "hiredJobsPage": {
                 "title": "Hired Workers",
@@ -935,6 +953,11 @@
         "fresher": "Fresher",
         "yearsExperience": "Years Experience",
         "workRate": "Work Rate",
+        "qualification": "Qualification",
+        "education": "Education",
+        "age": "Age",
+        "languages": "Languages Known",
+        "languagesKnown": "Languages Known",
         "workerType": "Worker Type",
         "selectWorkerType": "Select Worker Type",
         "bankDetails": "Bank Details",
@@ -946,7 +969,7 @@
         "userRole": "User Role",
         "accountCreated": "Account Created",
         "viewDashboard": "View Dashboard",
-        "downloadCV": "Download C V",
+        "downloadCV": "Download CV",
         "errorUpload": "Error Upload",
         "placeholderSkill": "Placeholder Skill",
         "contactInfo": "Contact Info",
@@ -989,7 +1012,9 @@
         "password_too_short": "Password must be at least 6 characters long",
         "passwords_do_not_match": "Passwords do not match",
         "failed_to_update_password": "Failed to update password",
-        "save_changes_btn": "Save Changes"
+        "save_changes_btn": "Save Changes",
+        "expectedSalary": "Expected Salary",
+        "negotiable": "Negotiable"
     },
     "Messages": {
         "title": "Messages",
@@ -1197,6 +1222,8 @@
             "inProgress": "In Progress",
             "in-progress": "In Progress",
             "completed": "Completed",
+            "closed": "Closed",
+            "done": "Done",
             "cancelled": "Cancelled",
             "workType": "Work Type",
             "allTypes": "All Types",
@@ -1780,5 +1807,34 @@
         "keywords": "job marketplace, skilled workers, employment, hiring, temporary jobs, permanent jobs, blue collar jobs, shramik, seva",
         "ogTitle": "Shramik Seva - Job Marketplace",
         "ogDescription": "Connect skilled workers with employment opportunities"
+    },
+    "Qualifications": {
+        "Below 10th": "Below 10th",
+        "10th Pass": "10th Pass",
+        "12th Pass": "12th Pass",
+        "Diploma": "Diploma",
+        "Graduate": "Graduate",
+        "Post Graduate": "Post Graduate",
+        "below_10th": "Below 10th",
+        "10th_pass": "10th Pass",
+        "12th_pass": "12th Pass",
+        "diploma": "Diploma",
+        "graduate": "Graduate",
+        "post_graduate": "Post Graduate"
+    },
+    "Languages": {
+        "Hindi": "Hindi",
+        "English": "English",
+        "Bengali": "Bengali",
+        "Marathi": "Marathi",
+        "Gujarati": "Gujarati",
+        "Tamil": "Tamil",
+        "Telugu": "Telugu",
+        "Kannada": "Kannada",
+        "Malayalam": "Malayalam",
+        "Odia": "Odia",
+        "Punjabi": "Punjabi",
+        "Assamese": "Assamese",
+        "Urdu": "Urdu"
     }
 }

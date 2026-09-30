@@ -161,6 +161,9 @@ jobSchema.post('init', function (doc) {
 jobSchema.index({ employer: 1, status: 1 });
 jobSchema.index({ location: '2dsphere' });
 jobSchema.index({ 'location.city': 1, workerType: 1 });
+jobSchema.index({ status: 1, createdAt: -1 });
+jobSchema.index({ status: 1, workType: 1, createdAt: -1 });
+jobSchema.index({ status: 1, skills: 1 });
 
 jobSchema.virtual('applications', {
   ref: 'Application',

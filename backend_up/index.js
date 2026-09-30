@@ -17,9 +17,21 @@ const { securityHeaders, corsOptions, sanitizeRequest, requestLogger } = require
 const { apiLimiter, loadRateLimitsFromDb } = require('./middleware/rateLimiter');
 const { performanceMonitoring, getMetrics } = require('./middleware/monitoring');
 const cookieParser = require('cookie-parser');
+const compression = require('compression');
 
 // Load environment variables
 dotenv.config();
+
+// Silence verbose console logs in production (preserves console.error and console.warn for diagnostics)
+if (process.env.NODE_ENV === 'production' && process.env.ENABLE_CONSOLE_LOGS !== 'true') {
+  const noop = () => {};
+  console.log = noop;
+  console.info = noop;
+  console.debug = noop;
+  console.trace = noop;
+  console.dir = noop;
+  console.table = noop;
+}
 
 // Validate environment variables before starting
 try {
@@ -39,12 +51,25 @@ connectDB().then(() => {
 });
 
 const app = express();
-app.set('trust proxy', 1); // Trust first reverse proxy (e.g. Nginx on Hostinger VPS)
+// Trust all reverse proxies (Hostinger Nginx, Next.js rewrites, and Cloudflare)
+app.set('trust proxy', true);
 const server = http.createServer(app);
 initSocket(server);
 
 // Security middleware (must be early in the chain)
 app.use(securityHeaders);
+
+// HTTP Compression middleware (gzip/brotli - compresses JSON/HTML payloads > 1KB)
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.headers['x-no-compression']) {
+      return false;
+    }
+    return compression.filter(req, res);
+  }
+}));
+
 app.use(performanceMonitoring); // Add performance monitoring
 app.use(requestLogger);
 
@@ -68,12 +93,12 @@ app.use(sanitizeRequest);
 
 // Static files - CORS middleware MUST come before express.static
 app.use('/uploads', (req, res, next) => {
-  // Set CORS headers for ALL responses from /uploads
-  // Note: cannot use credentials:true with wildcard origin per CORS spec
+  const origin = req.headers.origin;
   res.set({
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': origin || '*',
     'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Origin, X-Requested-With, Content-Type, Accept'
+    'Access-Control-Allow-Headers': 'Origin, X-Requested-With, Content-Type, Accept, Authorization',
+    'Access-Control-Allow-Credentials': origin ? 'true' : 'false'
   });
 
   // Handle OPTIONS preflight
@@ -90,6 +115,15 @@ app.use('/uploads/invoices', authProtect);
 
 // Serve static files AFTER CORS and guards are set
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+// Fallback for missing upload documents / files
+app.use('/uploads', (req, res) => {
+  res.status(404).json({
+    success: false,
+    code: 404,
+    message: `Document not found on server: ${req.path}`
+  });
+});
 
 // Apply rate limiting to all API routes
 app.use('/api/', apiLimiter);
@@ -206,14 +240,18 @@ console.log('✅ All cron jobs initialized');
 const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log('');
-  console.log('═══════════════════════════════════════════════════════');
-  console.log('🚀 Shramik Seva Backend Server');
-  console.log('═══════════════════════════════════════════════════════');
-  console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🔌 Port: ${PORT}`);
-  console.log(`🌐 Server: http://localhost:${PORT}`);
-  console.log(`💚 Health Check: http://localhost:${PORT}/api/health`);
-  console.log('═══════════════════════════════════════════════════════');
-  console.log('');
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_CONSOLE_LOGS !== 'true') {
+    process.stdout.write(`🚀 Shramik Seva Backend Server running on port ${PORT} [production mode - console logs silenced]\n`);
+  } else {
+    console.log('');
+    console.log('═══════════════════════════════════════════════════════');
+    console.log('🚀 Shramik Seva Backend Server');
+    console.log('═══════════════════════════════════════════════════════');
+    console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🔌 Port: ${PORT}`);
+    console.log(`🌐 Server: http://localhost:${PORT}`);
+    console.log(`💚 Health Check: http://localhost:${PORT}/api/health`);
+    console.log('═══════════════════════════════════════════════════════');
+    console.log('');
+  }
 });

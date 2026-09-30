@@ -169,7 +169,11 @@
         "workerId": "कामगार आयडी: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "पुरुष",
+        "female": "महिला",
+        "other": "इतर",
+        "yrs": "वर्षे"
     },
     "Navigation": {
         "home": "होम",
@@ -769,7 +773,8 @@
                 "noReviews": "अजून कोणतेही पुनरावलोकन नाहीत",
                 "viewProfile": "प्रोफाइल पहा",
                 "noSkills": "कोणतीही कौशल्ये सूचीबद्ध नाहीत",
-                "errorFetch": "कामगार आणण्यात अयशस्वी."
+                "errorFetch": "कामगार आणण्यात अयशस्वी.",
+                "negotiable": "चर्चेनुसार"
             },
             "hiredJobsPage": {
                 "title": "भरती केलेले कामगार",
@@ -894,7 +899,9 @@
         "selectJobToHire": "कृपया भरतीसाठी नोकरी निवडा.",
         "backToJobs": "नोकऱ्यांकडे परत",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "अपेक्षित वेतन",
+        "negotiable": "चर्चेनुसार"
     },
     "Messages": {
         "title": "संदेश",
@@ -1532,5 +1539,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "१०वी पेक्षा कमी",
+        "10th Pass": "१०वी उत्तीर्ण",
+        "12th Pass": "१२वी उत्तीर्ण",
+        "Diploma": "डिप्लोमा",
+        "Graduate": "पदवीधर (ग्रॅज्युएट)",
+        "Post Graduate": "पदव्युत्तर (पोस्ट ग्रॅज्युएट)",
+        "below_10th": "१०वी पेक्षा कमी",
+        "10th_pass": "१०वी उत्तीर्ण",
+        "12th_pass": "१२वी उत्तीर्ण",
+        "diploma": "डिप्लोमा",
+        "graduate": "पदवीधर (ग्रॅज्युएट)",
+        "post_graduate": "पदव्युत्तर (पोस्ट ग्रॅज्युएट)"
+    },
+    "Languages": {
+        "Hindi": "हिंदी",
+        "English": "इंग्रजी",
+        "Bengali": "बंगाली",
+        "Marathi": "मराठी",
+        "Gujarati": "गुजराती",
+        "Tamil": "तमिळ",
+        "Telugu": "तेलगू",
+        "Kannada": "कन्नड",
+        "Malayalam": "मल्याळम",
+        "Odia": "उडिया",
+        "Punjabi": "पंजाबी",
+        "Assamese": "आसामी",
+        "Urdu": "उर्दू"
     }
 }

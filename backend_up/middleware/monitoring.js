@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { getClientIp } = require('../utils/clientIp');
 
 /**
  * Performance monitoring middleware
@@ -78,7 +79,7 @@ class PerformanceMonitor {
             url: req.originalUrl,
             duration,
             timestamp: new Date(),
-            ip: req.ip,
+            ip: getClientIp(req),
         });
 
         // Keep only last 50 slow queries

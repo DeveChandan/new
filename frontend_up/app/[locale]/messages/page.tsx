@@ -11,6 +11,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { clearAuthToken } from "@/lib/auth"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useNotification } from "@/contexts/NotificationContext"
+import AppNavbar from "@/components/AppNavbar"
 import { Briefcase, Loader2, LogOut, MessageSquare, User, Menu, X, Send, ArrowLeft, Check, CheckCheck } from "lucide-react"
 import { useTranslations } from 'next-intl'
 import { useTranslationLocale } from '@/hooks/useTranslation'
@@ -52,7 +53,6 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState("")
   const [newMessage, setNewMessage] = useState("")
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [showConversationListOnMobile, setShowConversationListOnMobile] = useState(true)
   const [isOtherUserTyping, setIsOtherUserTyping] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -358,78 +358,9 @@ export default function MessagesPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href={user?.role === 'employer' ? '/dashboard/employer' : '/dashboard/worker'} className="flex items-center gap-2 group">
-            <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
-            <span className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-              {tCommon('appName')}
-            </span>
-          </Link>
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-4">
-              <Link href="/profile">
-                <Button variant="ghost" className="text-foreground hover:bg-accent font-bold rounded-xl px-6">
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="flex items-center gap-2 border-border/50 bg-background text-foreground rounded-xl font-bold px-6 h-11 hover:bg-accent transition-all"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-xl sm:hidden border-border/50"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
+      <AppNavbar user={user} />
 
-      <div
-        className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 sm:hidden transition-opacity duration-300 ${isMobileNavOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
-        onClick={() => setIsMobileNavOpen(false)}
-      >
-        <div
-          className={`fixed right-0 top-0 h-full w-[280px] bg-card shadow-2xl p-6 transition-transform duration-300 ease-in-out border-l border-border ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"}`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex justify-between items-center mb-8">
-            <span className="font-bold text-lg text-primary">{tCommon('appName')}</span>
-            <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setIsMobileNavOpen(false)}>
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close menu</span>
-            </Button>
-          </div>
-          <div className="space-y-6">
-            <Link href="/profile" onClick={() => setIsMobileNavOpen(false)}>
-              <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto font-bold">
-                {user?.profilePicture ? (
-                  <img src={user.profilePicture} alt={user?.name} className="w-5 h-5 mr-3 rounded-full object-cover" />
-                ) : (
-                  <User className="w-5 h-5 mr-3" />
-                )}
-                {tCommon('navigation.profile')}
-              </Button>
-            </Link>
-            <div className="space-y-3 pt-4 border-t border-border">
-              <Button onClick={handleLogout} variant="ghost" className="w-full justify-start flex items-center gap-2 text-destructive hover:bg-destructive/10 rounded-xl py-6 h-auto">
-                <LogOut className="w-5 h-5 mr-3" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
         <div className="mb-10 text-center sm:text-left">

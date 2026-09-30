@@ -31,11 +31,13 @@ import {
   Lock,
   IndianRupee,
   Check,
-  ChevronRight
+  ChevronRight,
+  GraduationCap,
+  Languages,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useTranslations } from 'next-intl'
-import { workerTypeSkills } from "@/lib/worker-data"
+import { workerTypeSkills, qualifications, knownLanguages } from "@/lib/worker-data"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import dynamic from 'next/dynamic'
@@ -56,6 +58,8 @@ function RegisterContent() {
   const t = useTranslations('Auth.register')
   const tCommon = useTranslations('Common')
   const tWT = useTranslations('WorkerTypes')
+  const tQual = useTranslations('Qualifications')
+  const tLang = useTranslations('Languages')
   const router = useRouter()
   const searchParams = useSearchParams()
   const initialRole = (searchParams.get("role") || "worker") as "worker" | "employer"
@@ -87,6 +91,9 @@ function RegisterContent() {
     isFresher: false,
     experience: "",
     gender: "",
+    age: "",
+    qualification: "",
+    languages: [] as string[],
     expectedSalaryMin: "",
     expectedSalaryMax: "",
     expectedSalaryPeriod: "monthly" as "monthly" | "daily",
@@ -211,6 +218,11 @@ function RegisterContent() {
           toast.error(t('errors.genderRequired') || "Please select your gender.")
           return false
         }
+        const ageNum = parseInt(formData.age);
+        if (!formData.age || isNaN(ageNum) || ageNum < 14 || ageNum > 100) {
+          toast.error(t('errors.ageRequired') || "Please enter a valid age (14-100 years).")
+          return false
+        }
         if (!mobileRegex.test(formData.mobile)) {
           toast.error(t('errors.enterValidMobile') || "Please enter a valid 10-digit mobile number starting with 6-9.")
           return false
@@ -246,8 +258,20 @@ function RegisterContent() {
           toast.error(t('errors.selectAtLeastOneSkill') || t('errors.addSkillAndType') || "Please select at least one skill.")
           return false
         }
+        if (!formData.qualification || !formData.qualification.trim()) {
+          toast.error(t('errors.qualificationRequired') || "Please select your education / qualification.")
+          return false
+        }
+        if (!formData.languages || formData.languages.length === 0) {
+          toast.error(t('errors.languagesRequired') || "Please select at least one language known.")
+          return false
+        }
         if (!formData.isFresher && !formData.experience) {
           toast.error(t('errors.experienceRequired') || "Please enter years of experience or check 'I am a fresher'.")
+          return false
+        }
+        if (!formData.expectedSalaryMin || isNaN(parseFloat(formData.expectedSalaryMin)) || parseFloat(formData.expectedSalaryMin) <= 0) {
+          toast.error(t('errors.expectedSalaryRequired') || "Please enter your minimum expected salary.")
           return false
         }
         if (formData.expectedSalaryMin && formData.expectedSalaryMax) {
@@ -349,6 +373,9 @@ function RegisterContent() {
         isFresher: role === "worker" ? formData.isFresher : undefined,
         experience: role === "worker" && !formData.isFresher ? Math.max(0, Number(formData.experience)) : undefined,
         gender: role === "worker" ? formData.gender : undefined,
+        age: role === "worker" && formData.age ? Number(formData.age) : undefined,
+        qualification: role === "worker" && formData.qualification ? formData.qualification : undefined,
+        languages: role === "worker" && formData.languages.length > 0 ? formData.languages : undefined,
         locationName: role === "worker" ? (formData.locationName || undefined) : undefined,
         city: role === "worker" ? (formData.city || undefined) : undefined,
         state: role === "worker" ? (formData.state || undefined) : undefined,
@@ -645,27 +672,46 @@ function RegisterContent() {
                         />
                       </div>
 
-                      {/* Gender 3-Pill Interactive Selector */}
-                      <div>
-                        <Label className="text-xs font-semibold text-foreground mb-1.5 block">
-                          {t('gender')}*
-                        </Label>
-                        <div className="grid grid-cols-3 gap-2 bg-muted/30 p-1.5 rounded-xl border border-border/50">
-                          {['Male', 'Female', 'Other'].map((g) => (
-                            <button
-                              key={g}
-                              type="button"
-                              onClick={() => setFormData(prev => ({ ...prev, gender: g }))}
-                              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 ${
-                                formData.gender === g
-                                  ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20 scale-[1.02]"
-                                  : "text-muted-foreground hover:text-foreground hover:bg-background/80"
-                              }`}
-                            >
-                              <UserIcon className="w-3.5 h-3.5" />
-                              <span>{g}</span>
-                            </button>
-                          ))}
+                      {/* Gender & Age */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                          <Label className="text-xs font-semibold text-foreground mb-1.5 block">
+                            {t('gender')}*
+                          </Label>
+                          <div className="grid grid-cols-3 gap-2 bg-muted/30 p-1.5 rounded-xl border border-border/50">
+                            {['Male', 'Female', 'Other'].map((g) => (
+                              <button
+                                key={g}
+                                type="button"
+                                onClick={() => setFormData(prev => ({ ...prev, gender: g }))}
+                                className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1 ${
+                                  formData.gender === g
+                                    ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20 scale-[1.02]"
+                                    : "text-muted-foreground hover:text-foreground hover:bg-background/80"
+                                }`}
+                              >
+                                <span>{g}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="age" className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-1.5">
+                            Age (Years)*
+                          </Label>
+                          <Input
+                            id="age"
+                            name="age"
+                            type="number"
+                            min="16"
+                            max="80"
+                            placeholder="e.g. 24"
+                            value={formData.age}
+                            onChange={handleInputChange}
+                            className="bg-background border-border text-foreground placeholder:text-muted-foreground rounded-xl h-11"
+                            disabled={loading}
+                          />
                         </div>
                       </div>
 
@@ -840,6 +886,65 @@ function RegisterContent() {
                         )}
                       </div>
 
+                      {/* Education / Qualification */}
+                      <div>
+                        <Label htmlFor="qualification" className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
+                          <GraduationCap className="w-3.5 h-3.5 text-primary" />
+                          Education / Qualification*
+                        </Label>
+                        <Select
+                          onValueChange={(value) => setFormData((prev) => ({ ...prev, qualification: value }))}
+                          value={formData.qualification}
+                          disabled={loading}
+                        >
+                          <SelectTrigger className="bg-background border-border text-foreground rounded-xl h-11">
+                            <SelectValue placeholder="Select Education / Qualification" />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-64">
+                            {qualifications.map((q) => (
+                              <SelectItem key={q} value={q}>
+                                {tQual.has(q) ? tQual(q) : q}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Languages Known */}
+                      <div>
+                        <Label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
+                          <Languages className="w-3.5 h-3.5 text-primary" />
+                          Languages Known*
+                        </Label>
+                        <div className="flex flex-wrap gap-1.5 p-2.5 bg-muted/30 rounded-xl border border-border/50">
+                          {knownLanguages.map((lang) => {
+                            const isSelected = formData.languages.includes(lang);
+                            return (
+                              <button
+                                key={lang}
+                                type="button"
+                                onClick={() => {
+                                  setFormData((prev) => {
+                                    const exists = prev.languages.includes(lang);
+                                    const nextLangs = exists
+                                      ? prev.languages.filter((l) => l !== lang)
+                                      : [...prev.languages, lang];
+                                    return { ...prev, languages: nextLangs };
+                                  });
+                                }}
+                                className={`text-xs px-2.5 py-1 rounded-full font-medium transition-all ${
+                                  isSelected
+                                    ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20 scale-[1.02]"
+                                    : "bg-background border border-border text-muted-foreground hover:border-primary/50"
+                                }`}
+                              >
+                                {tLang.has(lang) ? tLang(lang) : lang}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       {/* Fresher vs Experience */}
                       <div className="p-3.5 rounded-xl bg-muted/30 border border-border/50 space-y-3">
                         <div className="flex items-center gap-2">
@@ -890,7 +995,7 @@ function RegisterContent() {
                         <div className="flex items-center justify-between">
                           <Label className="text-xs font-semibold text-foreground flex items-center gap-1">
                             <IndianRupee className="w-3.5 h-3.5 text-primary" />
-                            {t('expectedSalaryRange') || "Expected Salary (₹)"}
+                            {t('expectedSalaryRange') || "Expected Salary (₹)"}*
                           </Label>
 
                           {/* Monthly / Daily Toggle */}

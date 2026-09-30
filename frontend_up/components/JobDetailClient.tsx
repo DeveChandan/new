@@ -16,6 +16,7 @@ import { useTranslations } from 'next-intl'
 import { useTranslationLocale } from '@/hooks/useTranslation' // Import translation hook
 import { CompactDocumentUploadModal } from "@/components/CompactDocumentUploadModal"
 import UpgradePrompt from "@/components/UpgradePrompt"
+import AppNavbar from "@/components/AppNavbar"
 import { toast } from "sonner"
 
 export default function JobDetailClient({ initialJob }: { initialJob: any }) {
@@ -279,14 +280,7 @@ export default function JobDetailClient({ initialJob }: { initialJob: any }) {
   if (!job) {
     return (
       <div className="min-h-screen bg-background">
-        <nav className="border-b border-border">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-            <Link href="/jobs" className="flex items-center gap-2 text-foreground hover:text-primary transition w-fit">
-              <ArrowLeft className="w-4 h-4" />
-              {tCommon('buttons.back')}
-            </Link>
-          </div>
-        </nav>
+        <AppNavbar user={user} showBack backHref="/jobs" backText={tCommon('buttons.back')} />
         <div className="max-w-4xl mx-auto px-4 py-12 text-center">
           <p className="text-destructive">{error || "Job not found"}</p>
         </div>
@@ -296,134 +290,7 @@ export default function JobDetailClient({ initialJob }: { initialJob: any }) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      {/* Navigation */}
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href="/jobs" className="flex items-center gap-2 text-foreground hover:text-primary transition w-fit">
-            <ArrowLeft className="w-4 h-4" />
-            {tCommon('buttons.back')}
-          </Link>
-          <div className="flex items-center gap-4">
-            {/* Desktop Navigation */}
-            <div className="hidden sm:flex items-center gap-4">
-              {user ? (
-                <>
-                  <Link href="/profile">
-                    <Button variant="ghost" className="text-foreground hover:bg-primary rounded-full">
-                      {tCommon('labels.profile')}
-                    </Button>
-                  </Link>
-                  <ThemeToggle />
-                  <Button
-                    onClick={handleLogout}
-                    variant="outline"
-                    className="flex items-center gap-2 bg-transparent text-foreground rounded-full"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    {tCommon('buttons.logout')}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <ThemeToggle />
-                  <Link href={`/auth/login?redirect=/jobs/${job._id}`}>
-                    <Button variant="ghost" className="text-foreground hover:bg-primary rounded-full">
-                      {tCommon('buttons.login')}
-                    </Button>
-                  </Link>
-                  <Link href="/auth/register">
-                    <Button className="rounded-full">
-                      {tCommon('buttons.register') || 'Register'}
-                    </Button>
-                  </Link>
-                </>
-              )}
-            </div>
-
-            {/* Mobile Menu Button */}
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full sm:hidden"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
-
-      {/* Mobile Navigation Menu (Slider) */}
-      <div
-        className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 sm:hidden transition-opacity duration-300 ${isMobileNavOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        onClick={() => setIsMobileNavOpen(false)}
-      >
-        <div
-          className={`fixed right-0 top-0 h-full w-[280px] bg-card shadow-2xl p-6 transition-transform duration-300 ease-in-out border-l border-border ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-            }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex justify-between items-center mb-8">
-            <span className="font-bold text-lg text-primary">{tCommon('appName')}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => setIsMobileNavOpen(false)}
-            >
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close menu</span>
-            </Button>
-          </div>
-          <div className="space-y-6">
-            <div className="space-y-3">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">Navigation</p>
-              {user ? (
-                <Link href="/profile" onClick={() => setIsMobileNavOpen(false)}>
-                  <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                    <Edit className="w-5 h-5 mr-3 text-primary" />
-                    {tCommon('labels.profile')}
-                  </Button>
-                </Link>
-              ) : (
-                <>
-                  <Link href={`/auth/login?redirect=/jobs/${job._id}`} onClick={() => setIsMobileNavOpen(false)}>
-                    <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                      {tCommon('buttons.login')}
-                    </Button>
-                  </Link>
-                  <Link href="/auth/register" onClick={() => setIsMobileNavOpen(false)}>
-                    <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                      {tCommon('buttons.register') || 'Register'}
-                    </Button>
-                  </Link>
-                </>
-              )}
-            </div>
-            <div className="space-y-3 pt-4 border-t border-border">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">Settings</p>
-              <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-muted/50">
-                <span className="text-sm font-medium">Theme</span>
-                <ThemeToggle />
-              </div>
-            </div>
-            {user && (
-              <div className="space-y-3 pt-4 border-t border-border">
-                <Button
-                  onClick={handleLogout}
-                  variant="ghost"
-                  className="w-full justify-start flex items-center gap-2 text-destructive hover:bg-destructive/10 rounded-xl py-6 h-auto"
-                >
-                  <LogOut className="w-5 h-5 mr-3" />
-                  {tCommon('buttons.logout')}
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <AppNavbar user={user} showBack backHref="/jobs" backText={tCommon('buttons.back')} />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-1 overflow-x-hidden">
         <div className="grid md:grid-cols-3 gap-4 h-full">
@@ -433,7 +300,11 @@ export default function JobDetailClient({ initialJob }: { initialJob: any }) {
               <div className="flex flex-col gap-6">
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-bold uppercase tracking-wider border border-primary/20">
+                    <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                      job.workType === 'temporary'
+                        ? 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30 dark:border-purple-500/40'
+                        : 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30 dark:border-blue-500/40'
+                    }`}>
                       {job.workType}
                     </span>
                     {job.workerType && job.workerType.length > 0 && (

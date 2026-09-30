@@ -14,16 +14,19 @@ export const AssignedJobCard: React.FC<AssignedJobCardProps> = ({ job }) => {
 
   return (
     <Link href={`/dashboard/worker/assigned-jobs/${job._id}`} className="block">
-      <Card className="p-4 border border-border/50 rounded-lg hover:bg-muted/50 transition-colors hover:shadow-md cursor-pointer">
+      <Card className="p-4 bg-card border border-border/70 dark:border-border rounded-xl hover:bg-muted/40 transition-all hover:shadow-md cursor-pointer hover:border-primary/40">
         <div className="flex items-center justify-between mb-2">
           <h3 className="font-medium text-foreground">{job.title}</h3>
           <div
-            className={`text-xs px-2 py-1 rounded-full font-medium ${job.workType === "temporary"
-              ? "bg-accent/20 text-accent-foreground"
-              : "bg-primary/20 text-primary"
-              }`}
+            className={`text-xs px-2.5 py-1 rounded-full font-semibold border ${
+              job.workType === "temporary"
+                ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30 dark:border-purple-500/40"
+                : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30 dark:border-blue-500/40"
+            }`}
           >
-            {t(`workType.${job.workType}`)}
+            {job.workType && t.has(`workType.${job.workType.toLowerCase()}`)
+              ? t(`workType.${job.workType.toLowerCase()}`)
+              : (job.workType || "Job")}
           </div>
         </div>
         <p className="text-sm text-muted-foreground mb-2">{job.employer?.companyName || job.employer?.name || tCommon('companyFallback')}</p>

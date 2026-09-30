@@ -21,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useTranslations } from 'next-intl'
 import { SubscriptionModal } from "@/components/SubscriptionModal"
 import UpgradePrompt from "@/components/UpgradePrompt"
+import AppNavbar from "@/components/AppNavbar"
 import { useEffect } from "react"
 
 const LocationPicker = dynamic(() => import('@/components/LocationPicker'), {
@@ -214,15 +215,7 @@ export default function CreateJobPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-accent/5">
-      <div className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href="/dashboard/employer/jobs" className="flex items-center gap-2 text-foreground hover:text-primary transition group">
-            <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-            <span className="font-semibold">{t('backToJobs')}</span>
-          </Link>
-          <ThemeToggle />
-        </div>
-      </div>
+      <AppNavbar user={user} showBack backHref="/dashboard/employer" backText={t('backToJobs')} />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <div className="mb-8 text-center sm:text-left">

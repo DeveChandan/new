@@ -169,7 +169,11 @@
         "workerId": "ಕೆಲಸಗಾರ ID: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "ಪುರುಷ",
+        "female": "ಮಹಿಳೆ",
+        "other": "ಇತರೆ",
+        "yrs": "ವರ್ಷ"
     },
     "Navigation": {
         "home": "ಹೋಮ್",
@@ -769,7 +773,8 @@
                 "noReviews": "ಇನ್ನೂ ಯಾವುದೇ ವಿಮರ್ಶೆಗಳಿಲ್ಲ",
                 "viewProfile": "ಪ್ರೊಫೈಲ್ ನೋಡಿ",
                 "noSkills": "ಯಾವುದೇ ಕೌಶಲ್ಯಗಳು ಪಟ್ಟಿಮಾಡಲಾಗಿಲ್ಲ",
-                "errorFetch": "ಕೆಲಸಗಾರರನ್ನು ಪಡೆಯಲು ವಿಫಲವಾಗಿದೆ."
+                "errorFetch": "ಕೆಲಸಗಾರರನ್ನು ಪಡೆಯಲು ವಿಫಲವಾಗಿದೆ.",
+                "negotiable": "ಮಾತುಕತೆಗೆ ಒಳಪಟ್ಟಿದೆ"
             },
             "hiredJobsPage": {
                 "title": "ನೇಮಿಸಲಾದ ಕೆಲಸಗಾರರು",
@@ -894,7 +899,9 @@
         "selectJobToHire": "ನೇಮಕಾತಿಗಾಗಿ ದಯವಿಟ್ಟು ಕೆಲಸವನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
         "backToJobs": "ಕೆಲಸಗಳಿಗೆ ಹಿಂದಿರುಗಿ",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "ನಿರೀಕ್ಷಿತ ವೇತನ",
+        "negotiable": "ಮಾತುಕತೆಗೆ ಒಳಪಟ್ಟಿದೆ"
     },
     "Messages": {
         "title": "ಸಂದೇಶಗಳು",
@@ -1532,5 +1539,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "10ನೇ ತರಗತಿಗಿಂತ ಕಡಿಮೆ",
+        "10th Pass": "10ನೇ ತರಗತಿ ಉತ್ತೀರ್ಣ",
+        "12th Pass": "12ನೇ ತರಗತಿ (ಪಿಯುಸಿ) ಉತ್ತೀರ್ಣ",
+        "Diploma": "ಡಿಪ್ಲೊಮಾ",
+        "Graduate": "ಪದವೀಧರ",
+        "Post Graduate": "ಸ್ನಾತಕೋತ್ತರ",
+        "below_10th": "10ನೇ ತರಗತಿಗಿಂತ ಕಡಿಮೆ",
+        "10th_pass": "10ನೇ ತರಗತಿ ಉತ್ತೀರ್ಣ",
+        "12th_pass": "12ನೇ ತರಗತಿ (ಪಿಯುಸಿ) ಉತ್ತೀರ್ಣ",
+        "diploma": "ಡಿಪ್ಲೊಮಾ",
+        "graduate": "ಪದವೀಧರ",
+        "post_graduate": "ಸ್ನಾತಕೋತ್ತರ"
+    },
+    "Languages": {
+        "Hindi": "ಹಿಂದಿ",
+        "English": "ಇಂಗ್ಲಿಷ್",
+        "Bengali": "ಬೆಂಗಾಲಿ",
+        "Marathi": "ಮರಾಠಿ",
+        "Gujarati": "ಗುಜರಾತಿ",
+        "Tamil": "ತಮಿಳು",
+        "Telugu": "ತೆಲುಗು",
+        "Kannada": "ಕನ್ನಡ",
+        "Malayalam": "ಮಲಯಾಳಂ",
+        "Odia": "ಒಡಿಯಾ",
+        "Punjabi": "ಪಂಜಾಬಿ",
+        "Assamese": "ಅಸ್ಸಾಮಿ",
+        "Urdu": "ಉರ್ದು"
     }
 }

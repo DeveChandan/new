@@ -125,6 +125,34 @@ export class APIError extends Error {
   }
 }
 
+interface CacheEntry<T> {
+  data: T;
+  timestamp: number;
+  ttl: number;
+}
+
+// In-flight promises map for request deduplication
+const inFlightRequests = new Map<string, Promise<any>>();
+// Fast in-memory cache for idempotent GET requests
+const responseCache = new Map<string, CacheEntry<any>>();
+
+export function clearAPICache(pattern?: string) {
+  if (!pattern) {
+    responseCache.clear();
+    return;
+  }
+  for (const key of responseCache.keys()) {
+    if (key.includes(pattern)) {
+      responseCache.delete(key);
+    }
+  }
+}
+
+export interface RequestOptions extends RequestInit {
+  cacheTTL?: number; // Cache TTL in ms (default: 8000ms for GET)
+  skipCache?: boolean; // Set true to bypass memory cache
+}
+
 export class APIClient {
   private baseURL: string
 
@@ -132,75 +160,125 @@ export class APIClient {
     this.baseURL = baseURL
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const url = `${this.baseURL}${endpoint}`
+  private async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+    const method = (options.method || 'GET').toUpperCase();
+    const isGet = method === 'GET';
+    const cacheTTL = options.cacheTTL !== undefined ? options.cacheTTL : 8000;
 
-    const defaultHeaders = new Headers({
-      "Content-Type": "application/json",
-    });
+    const cacheKey = `${method}:${endpoint}`;
 
-    // Merge provided headers with default headers
-    if (options.headers) {
-      const incomingHeaders = new Headers(options.headers);
-      incomingHeaders.forEach((value, key) => {
-        defaultHeaders.set(key, value);
-      });
-    }
+    // 1. Check in-memory cache for GET requests
+    if (isGet && !options.skipCache && cacheTTL > 0) {
+      const cached = responseCache.get(cacheKey);
+      if (cached && Date.now() - cached.timestamp < cached.ttl) {
+        return cached.data as T;
+      }
 
-    // Authorization is now handled by HttpOnly cookies automatically via credentials: 'include'
-    // but we can still allow explicit Authorization if passed (e.g. for SSR if needed)
-    
-    // Try to auto-inject Accept-Language from next-intl cookies
-    if (typeof document !== "undefined" && !defaultHeaders.has("Accept-Language")) {
-      const match = document.cookie.match(new RegExp('(^| )NEXT_LOCALE=([^;]+)'));
-      if (match) {
-        defaultHeaders.set("Accept-Language", match[2]);
+      // 2. Request deduplication: reuse in-flight promise for identical concurrent requests
+      if (inFlightRequests.has(cacheKey)) {
+        return inFlightRequests.get(cacheKey) as Promise<T>;
       }
     }
 
-    const response = await fetch(url, {
-      ...options,
-      headers: defaultHeaders,
-      credentials: 'include', // Automatically send cookies
-    })
-
-    const responseText = await response.text();
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`API Response for ${endpoint}: Status - ${response.status}, OK - ${response.ok}`);
-      console.log(`API Response Text for ${endpoint}: ${responseText}`);
-    }
-
-    if (!response.ok) {
-      let errorData: any;
+    const executeFetch = async (): Promise<T> => {
       try {
-        errorData = JSON.parse(responseText);
-      } catch (e) {
-        errorData = { message: "An unknown error occurred" };
-      }
+        const url = `${this.baseURL}${endpoint}`;
 
-      if (response.status === 429 && typeof window !== "undefined") {
-        // Only trigger event for non-silent requests (profile checks are silent)
-        if (endpoint !== "/users/profile") {
-          const limitMessage = errorData?.message || "Too many requests. Please wait a few minutes.";
-          const retryAfter = errorData?.retryAfter || response.headers.get("Retry-After");
-          window.dispatchEvent(new CustomEvent("api-rate-limit", { 
-            detail: { 
-              message: limitMessage,
-              retryAfter: retryAfter ? Number(retryAfter) : undefined
-            } 
-          }));
+        const defaultHeaders = new Headers({
+          "Content-Type": "application/json",
+        });
+
+        // Merge provided headers with default headers
+        if (options.headers) {
+          const incomingHeaders = new Headers(options.headers);
+          incomingHeaders.forEach((value, key) => {
+            defaultHeaders.set(key, value);
+          });
         }
+
+        // Try to auto-inject Accept-Language from next-intl cookies
+        if (typeof document !== "undefined" && !defaultHeaders.has("Accept-Language")) {
+          const match = document.cookie.match(new RegExp('(^| )NEXT_LOCALE=([^;]+)'));
+          if (match) {
+            defaultHeaders.set("Accept-Language", match[2]);
+          }
+        }
+
+        const response = await fetch(url, {
+          ...options,
+          headers: defaultHeaders,
+          credentials: 'include', // Automatically send cookies
+        });
+
+        const responseText = await response.text();
+        if (process.env.NODE_ENV !== 'production') {
+          console.log(`API Response for ${endpoint}: Status - ${response.status}, OK - ${response.ok}`);
+        }
+
+        if (!response.ok) {
+          let errorData: any;
+          try {
+            errorData = JSON.parse(responseText);
+          } catch (e) {
+            errorData = { message: "An unknown error occurred" };
+          }
+
+          if (response.status === 429 && typeof window !== "undefined") {
+            if (endpoint !== "/users/profile") {
+              const limitMessage = errorData?.message || "Too many requests. Please wait a few minutes.";
+              const retryAfter = errorData?.retryAfter || response.headers.get("Retry-After");
+              window.dispatchEvent(new CustomEvent("api-rate-limit", { 
+                detail: { 
+                  message: limitMessage,
+                  retryAfter: retryAfter ? Number(retryAfter) : undefined
+                } 
+              }));
+            }
+          }
+
+          throw new APIError(errorData.message || `API Error: ${response.status}`, response.status, errorData);
+        }
+
+        if (response.status === 204 || responseText === "") {
+          return {} as T;
+        }
+
+        const jsonData = JSON.parse(responseText);
+        const resolvedData = resolveImageUrls(jsonData) as T;
+
+        // Store in memory cache if GET and caching enabled
+        if (isGet && !options.skipCache && cacheTTL > 0) {
+          responseCache.set(cacheKey, {
+            data: resolvedData,
+            timestamp: Date.now(),
+            ttl: cacheTTL,
+          });
+        }
+
+        // Auto cache invalidation on data mutations
+        if (!isGet) {
+          if (endpoint.includes('/jobs')) clearAPICache('/jobs');
+          if (endpoint.includes('/users') || endpoint.includes('/auth')) clearAPICache('/users');
+          if (endpoint.includes('/notifications')) clearAPICache('/notifications');
+          if (endpoint.includes('/applications')) {
+            clearAPICache('/jobs');
+            clearAPICache('/applications');
+          }
+        }
+
+        return resolvedData;
+      } finally {
+        inFlightRequests.delete(cacheKey);
       }
+    };
 
-      throw new APIError(errorData.message || `API Error: ${response.status}`, response.status, errorData);
+    if (isGet && !options.skipCache) {
+      const fetchPromise = executeFetch();
+      inFlightRequests.set(cacheKey, fetchPromise);
+      return fetchPromise;
     }
 
-    if (response.status === 204 || responseText === "") {
-      return {} as T;
-    }
-
-    const jsonData = JSON.parse(responseText);
-    return resolveImageUrls(jsonData) as T;
+    return executeFetch();
   }
 
   async checkMobile(mobile: string) {
@@ -223,6 +301,9 @@ export class APIClient {
     isFresher?: boolean
     experience?: number
     gender?: string
+    age?: number
+    qualification?: string
+    languages?: string[]
     locationName?: string
     city?: string
     state?: string
@@ -276,8 +357,11 @@ export class APIClient {
   }
 
   // getPublicUserProfile is the canonical method for fetching any user profile by ID
-  async getPublicUserProfile(id: string) {
-    return this.request(`/users/profile/${id}`)
+  async getPublicUserProfile(id: string, params?: { lat?: number; lng?: number }) {
+    const query = params && (params.lat != null || params.lng != null)
+      ? `?${new URLSearchParams(Object.entries(params).filter(([_, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()}`
+      : ""
+    return this.request(`/users/profile/${id}${query}`)
   }
 
   async updateProfile(data: Record<string, any>) {
@@ -311,7 +395,13 @@ export class APIClient {
     skills?: string
     location?: string
     availability?: string
-    workerType?: string // Add workerType
+    workerType?: string
+    qualification?: string
+    language?: string
+    jobId?: string
+    lat?: number
+    lng?: number
+    sortBy?: string
   }) {
     const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined) as any).toString()
     return this.request(`/users/search/workers?${query}`)
@@ -357,14 +447,14 @@ export class APIClient {
     workerType?: string // Add workerType parameter
     pageNumber?: number
     locale?: string // Add locale parameter
-  }) {
+  }, options?: RequestOptions) {
     const query = new URLSearchParams(Object.entries(params || {}).filter(([, v]) => v !== undefined) as any).toString()
-    return this.request(`/jobs?${query}`)
+    return this.request(`/jobs?${query}`, options)
   }
 
-  async getJobById(id: string, locale?: string) {
+  async getJobById(id: string, locale?: string, options?: RequestOptions) {
     const query = locale ? `?locale=${locale}` : '';
-    return this.request(`/jobs/${id}${query}`)
+    return this.request(`/jobs/${id}${query}`, options)
   }
 
   async applyToJob(jobId: string, cvId?: string) {

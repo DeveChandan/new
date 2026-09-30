@@ -82,7 +82,10 @@
             "dashboard": "డ్యాష్‌బోర్డ్",
             "jobs": "ఉద్యోగాలు",
             "hireTalent": "ప్రతిభను నియమించుకోండి",
-            "postJob": "ఉద్యోగాలు పోస్ట్ చేయండి"
+            "postJob": "ఉద్యోగాలు పోస్ట్ చేయండి",
+            "messages": "సందేశాలు",
+            "subscriptions": "చందాలు",
+            "settings": "సెట్టింగ్‌లు"
         },
         "labels": {
             "name": "పేరు",
@@ -169,7 +172,11 @@
         "workerId": "కార్మికుడి ID: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "పురుషుడు",
+        "female": "స్త్రీ",
+        "other": "ఇతర",
+        "yrs": "సం."
     },
     "Navigation": {
         "home": "హోమ్",
@@ -768,7 +775,8 @@
                 "noReviews": "ఇంకా ఏ సమీక్షలు లేవు",
                 "viewProfile": "ప్రొఫైల్ చూడండి",
                 "noSkills": "ఏ నైపుణ్యాలు జాబితా చేయబడలేదు",
-                "errorFetch": "కార్మికులు పొందడంలో విఫలమైంది."
+                "errorFetch": "కార్మికులు పొందడంలో విఫలమైంది.",
+                "negotiable": "చర్చించదగినది"
             },
             "hiredJobsPage": {
                 "title": "నియమించబడిన కార్మికులు",
@@ -893,7 +901,9 @@
         "selectJobToHire": "దయచేసి నియామకం కోసం ఒక ఉద్యోగాన్ని ఎంచుకోండి.",
         "backToJobs": "ఉద్యోగాలకు తిరిగి వెళ్ళండి",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "ఆశించిన జీతం",
+        "negotiable": "చర్చించదగినది"
     },
     "Messages": {
         "title": "సందేశాలు",
@@ -1068,7 +1078,10 @@
             "allStatuses": "అన్ని స్థితులు",
             "open": "తెరిచి ఉంది",
             "inProgress": "పురోగతిలో ఉంది",
+            "in-progress": "పురోగతిలో ఉంది",
             "completed": "పూర్తయింది",
+            "closed": "మూసివేయబడింది",
+            "done": "పూర్తయింది",
             "cancelled": "రద్దు చేయబడింది",
             "workType": "పని రకం",
             "allTypes": "అన్ని రకాలు",
@@ -1084,7 +1097,6 @@
             "actions": "చర్యలు",
             "pendingApproval": "ఆమోదం కోసం వేచి ఉంది",
             "needsApproval": "ఆమోదం అవసరం",
-            "in-progress": "పురోగతిలో ఉంది",
             "needs-approval": "ఆమోదం అవసరం",
             "view": "చూడండి",
             "approve": "ఆమోదించండి",
@@ -1531,5 +1543,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "10వ తరగతి కంటే తక్కువ",
+        "10th Pass": "10వ తరగతి పాస్",
+        "12th Pass": "12వ తరగతి పాస్",
+        "Diploma": "డిప్లొమా",
+        "Graduate": "గ్రాడ్యుయేట్",
+        "Post Graduate": "పోస్ట్ గ్రాడ్యుయేట్",
+        "below_10th": "10వ తరగతి కంటే తక్కువ",
+        "10th_pass": "10వ తరగతి పాస్",
+        "12th_pass": "12వ తరగతి పాస్",
+        "diploma": "డిప్లొమా",
+        "graduate": "గ్రాడ్యుయేట్",
+        "post_graduate": "పోస్ట్ గ్రాడ్యుయేట్"
+    },
+    "Languages": {
+        "Hindi": "హిందీ",
+        "English": "ఇంగ్లీష్",
+        "Bengali": "బెంగాలీ",
+        "Marathi": "మరాఠీ",
+        "Gujarati": "గుజరాతీ",
+        "Tamil": "తమిళం",
+        "Telugu": "తెలుగు",
+        "Kannada": "కన్నడ",
+        "Malayalam": "మలయాళం",
+        "Odia": "ఒడియా",
+        "Punjabi": "పంజాబీ",
+        "Assamese": "అస్సామీస్",
+        "Urdu": "ఉర్దూ"
     }
 }

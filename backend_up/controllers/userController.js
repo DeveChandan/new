@@ -12,7 +12,7 @@ const jwt = require('jsonwebtoken');
 const recommendationService = require('../services/recommendationService');
 const { geocodeAddress } = require('../services/geolocationService');
 const { sendOTP } = require('../utils/fast2smsService');
-const { getLocale, escapeRegex } = require('../utils');
+const { getLocale, escapeRegex, getDistance } = require('../utils');
 const { translateUser, translateRating, translateJob } = require('../services/translationService');
 const { plans, getSubscriptionPlansFromDb } = require('../services/subscriptionService');
 const { logActivity } = require('../services/activityService');
@@ -52,7 +52,7 @@ const setTokenCookie = (res, token) => {
 };
 
 const registerUser = async (req, res) => {
-  const { name, email, password, role, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber } = req.body;
+  const { name, email, password, role, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber, qualification, age, expectedSalary } = req.body;
 
   // Security: only allow worker/employer roles via public registration
   const ALLOWED_ROLES = ['worker', 'employer'];
@@ -67,7 +67,7 @@ const registerUser = async (req, res) => {
 
   // Use role-specific discriminator model
   const UserModel = role === 'worker' ? Worker : Employer;
-  const user = await UserModel.create({ name, email, password, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber });
+  const user = await UserModel.create({ name, email, password, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber, qualification, age, expectedSalary });
 
   if (user) {
     const token = generateToken(user._id);
@@ -113,6 +113,29 @@ const initiateRegistration = async (req, res) => {
     if (role === 'worker' && !isFresher && (req.body.experience === undefined || req.body.experience === null)) {
       console.log('Missing experience for experienced worker');
       return res.status(400).json({ message: 'Experience is required for experienced workers' });
+    }
+
+    // Mandatory fields for worker: age, qualification, expected salary, languages known
+    if (role === 'worker') {
+      const ageNum = parseInt(req.body.age);
+      if (!req.body.age || isNaN(ageNum) || ageNum < 14 || ageNum > 100) {
+        return res.status(400).json({ message: 'Age is required (between 14 and 100 years)' });
+      }
+      if (!req.body.qualification || typeof req.body.qualification !== 'string' || req.body.qualification.trim() === '') {
+        return res.status(400).json({ message: 'Education / Qualification is required' });
+      }
+      const hasExpectedSalary = (req.body.expectedSalary && (parseFloat(req.body.expectedSalary.min) > 0 || parseFloat(req.body.expectedSalary.max) > 0)) ||
+                                (req.body.expectedSalaryMin && parseFloat(req.body.expectedSalaryMin) > 0);
+      if (!hasExpectedSalary) {
+        return res.status(400).json({ message: 'Expected salary is required' });
+      }
+      const hasLanguages = req.body.languages && (
+        (Array.isArray(req.body.languages) && req.body.languages.length > 0) ||
+        (typeof req.body.languages === 'string' && req.body.languages.trim().length > 0)
+      );
+      if (!hasLanguages) {
+        return res.status(400).json({ message: 'At least one known language is required' });
+      }
     }
 
     if (email) {
@@ -168,7 +191,8 @@ const completeRegistration = async (req, res) => {
       languages, documents, bankDetails, companyName,
       businessType, gstNumber, workerType, isFresher, gender,
       companyDetails, currentJobTitle, currentCompany, currentSalary, expectedSalary,
-      locationName, location, city, state
+      locationName, location, city, state,
+      qualification, age
     } = otpDoc.registrationData;
 
     let queryOptions = [{ mobile }];
@@ -225,6 +249,11 @@ const completeRegistration = async (req, res) => {
         };
       }
       userData.gender = gender;
+      if (qualification) userData.qualification = qualification;
+      if (age) userData.age = Math.max(0, parseInt(age) || 0);
+      if (languages) {
+        userData.languages = Array.isArray(languages) ? languages : (typeof languages === 'string' ? languages.split(',').map(s => s.trim()).filter(Boolean) : []);
+      }
 
       let workerCity = city || '';
       let workerState = state || '';
@@ -358,7 +387,15 @@ const updateUserProfile = async (req, res) => {
     user.experience = req.body.experience !== undefined ? Math.max(0, parseFloat(req.body.experience) || 0) : user.experience;
     user.hourlyRate = req.body.hourlyRate !== undefined ? req.body.hourlyRate : user.hourlyRate;
     user.availability = req.body.availability !== undefined ? req.body.availability : user.availability;
-    user.languages = req.body.languages !== undefined ? req.body.languages : user.languages;
+    if (req.body.languages !== undefined) {
+      user.languages = Array.isArray(req.body.languages) ? req.body.languages : (typeof req.body.languages === 'string' ? req.body.languages.split(',').map(s => s.trim()).filter(Boolean) : []);
+    }
+    if (req.body.qualification !== undefined) {
+      user.qualification = req.body.qualification;
+    }
+    if (req.body.age !== undefined) {
+      user.age = req.body.age ? parseInt(req.body.age) : undefined;
+    }
     user.locationName = req.body.locationName !== undefined ? req.body.locationName : user.locationName;
 
     if (req.body.city !== undefined) {
@@ -667,7 +704,7 @@ const getEmployerDashboard = async (req, res) => {
       Application.countDocuments({ job: { $in: employerJobIds }, status: { $in: ['offered', 'offerAccepted', 'rejected'] } }),
       Application.find({ job: { $in: employerJobIds }, status: { $in: ['hired', 'offerAccepted'] } }).select('worker'),
       Application.find({ job: { $in: employerJobIds } })
-        .populate('worker', 'name email availability')
+        .populate('worker', 'name email mobile availability rating profilePicture experience isFresher workerType skills qualification age languages expectedSalary')
         .populate('job', 'title')
         .sort({ appliedDate: -1 })
         .limit(5)
@@ -693,13 +730,14 @@ const getEmployerDashboard = async (req, res) => {
 };
 
 const searchWorkers = async (req, res) => {
-  const { keyword, skills, location, availability, workerType, jobId } = req.query;
+  const { keyword, skills, location, availability, workerType, jobId, qualification, language, lat, lng, sortBy } = req.query;
   const query = { role: 'worker' };
 
   // Debug Log
   console.log("SearchWorkers requested with JobID:", jobId);
 
-
+  let refLat = lat ? parseFloat(lat) : null;
+  let refLon = lng ? parseFloat(lng) : null;
 
   try {
     // If jobId is provided, prioritize job-based recommendations
@@ -711,20 +749,26 @@ const searchWorkers = async (req, res) => {
           query.workerType = { $in: job.workerType };
         }
 
-        // 2. Location Match - REMOVED per user request
-        // User wants recommendations based PURELY on workerType and skills
-        // if (job.location && job.location.coordinates && job.location.coordinates.length === 2) { ... }
-
-        // 3. Skills Match (Optional/Partial)
-        // Find workers who have AT LEAST ONE of the required skills
+        // 2. Skills Match (Optional/Partial)
         if (job.skills && job.skills.length > 0) {
           query.skills = { $in: job.skills };
         }
+
+        // If coordinates not passed in query, use job's coordinates as reference
+        if ((refLat == null || refLon == null) && job.location && job.location.coordinates && job.location.coordinates.length === 2) {
+          refLon = job.location.coordinates[0];
+          refLat = job.location.coordinates[1];
+        }
       }
+    }
+
+    // Fall back to employer profile coordinates if still not set
+    if ((refLat == null || refLon == null) && req.user && req.user.location && req.user.location.coordinates && req.user.location.coordinates.length === 2) {
+      refLon = req.user.location.coordinates[0];
+      refLat = req.user.location.coordinates[1];
     }
   } catch (err) {
     console.error("Error applying job-based filters:", err);
-    // Continue with basic search if job fetch fails
   }
 
   if (keyword) {
@@ -742,17 +786,65 @@ const searchWorkers = async (req, res) => {
   if (workerType) {
     query.workerType = workerType;
   }
+  if (qualification) {
+    query.qualification = qualification;
+  }
+  if (language) {
+    query.languages = { $in: [language] };
+  }
   try {
     const workers = await User.find(query).select('-password');
 
-    // Fetch review counts for all found workers
+    let unlockedWorkerIds = new Set();
+    if (req.user && req.user.role === 'employer') {
+      const Subscription = require('../models/Subscription');
+      const subscription = await Subscription.findOne({
+        employer: req.user._id,
+        status: 'active',
+        endDate: { $gte: new Date() }
+      });
+      if (subscription && subscription.unlockedWorkers) {
+        unlockedWorkerIds = new Set(subscription.unlockedWorkers.map(id => id.toString()));
+      }
+    }
+
+    // Fetch review counts and calculate distance for all found workers
     const workersWithReviewCount = await Promise.all(workers.map(async (worker) => {
       const workerObj = worker.toObject();
       const reviewCount = await Rating.countDocuments({ user: worker._id });
       workerObj.reviews = Array.from({ length: reviewCount }); // Fake array to allow .length to work on frontend, or just add reviewCount
       workerObj.reviewCount = reviewCount;
+
+      const isSelf = req.user && req.user._id.toString() === worker._id.toString();
+      const isAdmin = req.user && req.user.role === 'admin';
+      const isUnlocked = unlockedWorkerIds.has(worker._id.toString());
+
+      if (!isSelf && !isAdmin && !isUnlocked) {
+        delete workerObj.mobile;
+        delete workerObj.email;
+      }
+
+      // Compute distance in km if reference coordinates and worker coordinates exist
+      if (refLat != null && refLon != null && worker.location && worker.location.coordinates && worker.location.coordinates.length === 2) {
+        const wLon = worker.location.coordinates[0];
+        const wLat = worker.location.coordinates[1];
+        if (wLat && wLon && (wLat !== 0 || wLon !== 0)) {
+          const dist = getDistance(refLat, refLon, wLat, wLon);
+          workerObj.distance = Math.round(dist * 10) / 10;
+        }
+      }
+
       return workerObj;
     }));
+
+    if (sortBy === 'distance') {
+      workersWithReviewCount.sort((a, b) => {
+        if (a.distance == null && b.distance == null) return 0;
+        if (a.distance == null) return 1;
+        if (b.distance == null) return -1;
+        return a.distance - b.distance;
+      });
+    }
 
     const locale = getLocale(req);
     const finalWorkers = locale !== 'en'
@@ -776,7 +868,22 @@ const getPublicUserProfile = async (req, res) => {
 
       const reviewCount = await Rating.countDocuments({ user: user._id });
       userObject.reviews = Array.from({ length: reviewCount });
-      userObject.reviewCount = reviewCount;
+      // Compute distance if employer coords or query params provided
+      let refLat = req.query.lat ? parseFloat(req.query.lat) : null;
+      let refLon = req.query.lng ? parseFloat(req.query.lng) : null;
+      if ((refLat == null || refLon == null) && req.user && req.user.location && req.user.location.coordinates && req.user.location.coordinates.length === 2) {
+        refLon = req.user.location.coordinates[0];
+        refLat = req.user.location.coordinates[1];
+      }
+
+      if (refLat != null && refLon != null && user.location && user.location.coordinates && user.location.coordinates.length === 2) {
+        const wLon = user.location.coordinates[0];
+        const wLat = user.location.coordinates[1];
+        if (wLat && wLon && (wLat !== 0 || wLon !== 0)) {
+          const dist = getDistance(refLat, refLon, wLat, wLon);
+          userObject.distance = Math.round(dist * 10) / 10;
+        }
+      }
 
       // Check if the requester is the user themselves or an admin
       const isSelf = req.user._id.toString() === user._id.toString();

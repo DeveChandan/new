@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Link, useRouter } from "@/navigation"
 import { motion } from "framer-motion"
-import { Menu, X, ArrowUpRight, ArrowRight, ArrowLeft } from "lucide-react"
+import { Menu, X, ArrowUpRight, ArrowRight, ArrowLeft, LayoutDashboard } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useTranslations } from 'next-intl'
+import { getUser, AuthUser } from "@/lib/auth"
 
 interface PublicNavbarProps {
   showBack?: boolean
@@ -28,6 +29,37 @@ export default function PublicNavbar({
   const tAuth = useTranslations('Auth')
   const tCommon = useTranslations('Common')
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null)
+
+  useEffect(() => {
+    setCurrentUser(getUser())
+    const syncUser = () => setCurrentUser(getUser())
+    window.addEventListener("storage", syncUser)
+    window.addEventListener("auth-changed", syncUser)
+    return () => {
+      window.removeEventListener("storage", syncUser)
+      window.removeEventListener("auth-changed", syncUser)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isMobileNavOpen) {
+      document.body.style.overflow = "hidden"
+    } else {
+      document.body.style.overflow = ""
+    }
+    return () => {
+      document.body.style.overflow = ""
+    }
+  }, [isMobileNavOpen])
+
+  const dashboardHref = currentUser?.role === "employer"
+    ? "/dashboard/employer"
+    : currentUser?.role === "worker"
+    ? "/dashboard/worker"
+    : currentUser?.role === "admin"
+    ? "/admin"
+    : "/dashboard"
 
   return (
     <>
@@ -35,7 +67,7 @@ export default function PublicNavbar({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <Link href={logoHref} className="flex items-center gap-2 group">
             <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
-            <span className="text-2xl font-bold bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent tracking-tight">
+            <span className="text-2xl font-bold bg-gradient-to-r from-primary via-indigo-600 to-violet-600 dark:from-primary dark:via-indigo-400 dark:to-violet-400 bg-clip-text text-transparent tracking-tight">
               {tCommon('appName')}
             </span>
           </Link>
@@ -50,16 +82,30 @@ export default function PublicNavbar({
                 </div>
                 {/* Desktop Navigation */}
                 <div className="hidden sm:flex gap-4 items-center">
-                  <Link href="/auth/login">
-                    <Button variant="ghost" className="hover:bg-primary/90 font-medium">
-                      {tAuth('login.cardTitle')}
-                    </Button>
-                  </Link>
-                  <Link href="/auth/register">
-                    <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 rounded-full px-6 transition-all hover:px-8">
-                      {tCommon('buttons.getStarted')}
-                    </Button>
-                  </Link>
+                  {currentUser ? (
+                    <Link href={dashboardHref}>
+                      <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 rounded-full px-6 transition-all hover:px-8 flex items-center gap-2">
+                        <LayoutDashboard className="w-4 h-4" />
+                        {tCommon('navigation.dashboard') || 'Dashboard'}
+                      </Button>
+                    </Link>
+                  ) : (
+                    <>
+                      <Link href="/auth/login">
+                        <button
+                          type="button"
+                          className="px-4 py-2 rounded-xl text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-accent/80 transition-colors cursor-pointer"
+                        >
+                          {tAuth('login.cardTitle')}
+                        </button>
+                      </Link>
+                      <Link href="/auth/register">
+                        <Button className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 rounded-full px-6 transition-all hover:px-8">
+                          {tCommon('buttons.getStarted')}
+                        </Button>
+                      </Link>
+                    </>
+                  )}
                 </div>
 
                 {/* Mobile Menu Button */}
@@ -73,14 +119,15 @@ export default function PublicNavbar({
                 </Button>
               </>
             ) : showBack ? (
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2 sm:gap-4">
+                 <LanguageSwitcher />
                  <ThemeToggle />
                  <Button 
                     variant="ghost" 
-                    className="gap-2" 
+                    className="gap-2 px-2.5 sm:px-4" 
                     onClick={() => backHref ? router.push(backHref) : router.back()}
                   >
-                    <ArrowLeft className="w-4 h-4" /> {backText}
+                    <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">{backText}</span>
                   </Button>
               </div>
             ) : (
@@ -107,7 +154,7 @@ export default function PublicNavbar({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center mb-10">
-              <span className="font-bold text-2xl bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">{tCommon('appName')}</span>
+              <span className="font-bold text-2xl bg-gradient-to-r from-primary via-indigo-600 to-violet-600 dark:from-primary dark:via-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">{tCommon('appName')}</span>
               <Button
                 variant="ghost"
                 size="icon"
@@ -130,19 +177,34 @@ export default function PublicNavbar({
                 </div>
               </div>
               <div className="space-y-4 pt-6 border-t border-border">
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Get Started</p>
-                <Link href="/auth/login" className="block" onClick={() => setIsMobileNavOpen(false)}>
-                  <Button variant="outline" className="w-full justify-start rounded-2xl py-7 text-lg border-primary/20">
-                    {tAuth('login.cardTitle')}
-                    <ArrowUpRight className="ml-auto w-5 h-5 opacity-50" />
-                  </Button>
-                </Link>
-                <Link href="/auth/register" className="block" onClick={() => setIsMobileNavOpen(false)}>
-                  <Button className="w-full justify-start bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl py-7 text-lg shadow-xl shadow-primary/20">
-                    {tCommon('buttons.getStarted')}
-                    <ArrowRight className="ml-auto w-5 h-5" />
-                  </Button>
-                </Link>
+                {currentUser ? (
+                  <>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Account</p>
+                    <Link href={dashboardHref} className="block" onClick={() => setIsMobileNavOpen(false)}>
+                      <Button className="w-full justify-start bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl py-7 text-lg shadow-xl shadow-primary/20 flex items-center gap-3">
+                        <LayoutDashboard className="w-5 h-5" />
+                        <span>{tCommon('navigation.dashboard') || 'Dashboard'}</span>
+                        <ArrowRight className="ml-auto w-5 h-5" />
+                      </Button>
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Get Started</p>
+                    <Link href="/auth/login" className="block" onClick={() => setIsMobileNavOpen(false)}>
+                      <Button variant="outline" className="w-full justify-start rounded-2xl py-7 text-lg border-primary/20">
+                        {tAuth('login.cardTitle')}
+                        <ArrowUpRight className="ml-auto w-5 h-5 opacity-50" />
+                      </Button>
+                    </Link>
+                    <Link href="/auth/register" className="block" onClick={() => setIsMobileNavOpen(false)}>
+                      <Button className="w-full justify-start bg-primary hover:bg-primary/90 text-primary-foreground rounded-2xl py-7 text-lg shadow-xl shadow-primary/20">
+                        {tCommon('buttons.getStarted')}
+                        <ArrowRight className="ml-auto w-5 h-5" />
+                      </Button>
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           </motion.div>

@@ -1,4 +1,5 @@
 const helmet = require('helmet');
+const { getClientIp } = require('../utils/clientIp');
 
 /**
  * Security headers configuration
@@ -123,7 +124,7 @@ const requestLogger = (req, res, next) => {
             url: req.originalUrl,
             status: res.statusCode,
             duration: `${duration}ms`,
-            ip: req.ip,
+            ip: getClientIp(req),
             userAgent: req.get('user-agent'),
             timestamp: new Date().toISOString(),
         };

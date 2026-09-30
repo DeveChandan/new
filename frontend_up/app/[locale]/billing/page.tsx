@@ -10,6 +10,7 @@ import { ArrowLeft, Download, FileText, Loader2, Filter, AlertCircle, RefreshCw,
 import { useTranslations } from 'next-intl'
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
+import AppNavbar from "@/components/AppNavbar"
 
 interface Invoice {
     _id: string
@@ -144,18 +145,9 @@ export default function BillingPage() {
     }
 
     return (
-        <div className="min-h-screen bg-background p-4 sm:p-6 lg:p-8">
-            <div className="max-w-6xl mx-auto">
-                {/* Back Navigation */}
-                <div className="mb-6">
-                    <Link
-                        href="/dashboard/employer"
-                        className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors font-medium"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        {t('backToDashboard') || "Back to Dashboard"}
-                    </Link>
-                </div>
+        <div className="min-h-screen bg-background">
+            <AppNavbar user={user} showBack backHref="/dashboard/employer" backText={t('backToDashboard') || "Dashboard"} />
+            <div className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
 
                 {/* Header */}
                 <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

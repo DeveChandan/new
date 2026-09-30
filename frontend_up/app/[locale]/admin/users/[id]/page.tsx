@@ -102,12 +102,12 @@ export default function AdminUserDetailsPage() {
       {/* Header Card */}
       <Card>
         <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Avatar className="h-24 w-24 border-4 border-muted">
-              <AvatarImage src={user.profilePicture} alt={user.name} />
+          <div className="flex items-center gap-4 min-w-0 flex-1">
+            <Avatar className="h-24 w-24 border-4 border-muted shrink-0 aspect-square">
+              <AvatarImage src={user.profilePicture} alt={user.name} className="object-cover aspect-square" />
               <AvatarFallback className="text-2xl">{user.name?.[0]}</AvatarFallback>
             </Avatar>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <CardTitle className="text-3xl">{user.name}</CardTitle>
                 <Badge variant={user.role === 'employer' ? 'default' : 'secondary'} className="capitalize">

@@ -1,4 +1,5 @@
-﻿const ActivityLog = require('../models/ActivityLog');
+const ActivityLog = require('../models/ActivityLog');
+const { getClientIp } = require('../utils/clientIp');
 
 /**
  * Extract platform (web, mobile, api) from request headers
@@ -36,7 +37,7 @@ const logActivity = ({
     try {
       if (!action || !description) return;
 
-      const ip = req ? (req.ip || req.connection?.remoteAddress || '').replace('::ffff:', '') : null;
+      const ip = req ? getClientIp(req) : null;
       const userAgent = req ? req.headers?.['user-agent'] : null;
       const platform = req ? detectPlatform(req) : 'web';
 

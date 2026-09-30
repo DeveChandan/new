@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { apiClient, API_ROOT_URL, getDocumentUrl, openDocumentSafely } from "@/lib/api"
 import { useAuth } from "@/hooks/use-auth"
 import { clearAuthToken } from "@/lib/auth"
+import AppNavbar from "@/components/AppNavbar"
 import {
   Briefcase,
   Star,
@@ -30,6 +31,9 @@ import {
   FileText,
   ExternalLink,
   ShieldCheck,
+  GraduationCap,
+  Languages,
+  IndianRupee,
 } from "lucide-react"
 import {
   Select,
@@ -46,13 +50,15 @@ import {
 import { DocumentUploadSection } from "@/components/DocumentUploadSection"
 import { useTranslations } from "next-intl"
 import { ChangePasswordModal } from "@/components/profile/ChangePasswordModal"
-import { workerTypeSkills } from "@/lib/worker-data"
+import { workerTypeSkills, qualifications, knownLanguages } from "@/lib/worker-data"
 import { INDIAN_STATES, EMPLOYEE_COUNT_OPTIONS, BUSINESS_TYPES } from "@/lib/constants"
 
 export default function ProfilePage() {
   const t = useTranslations("Profile")
   const tCommon = useTranslations("Common")
   const tWT = useTranslations("WorkerTypes")
+  const tQual = useTranslations("Qualifications")
+  const tLang = useTranslations("Languages")
   const router = useRouter()
   const { user, isLoading: authLoading } = useAuth()
   const [isEditing, setIsEditing] = useState(false)
@@ -61,7 +67,6 @@ export default function ProfilePage() {
   const [error, setError] = useState("")
   const [profile, setProfile] = useState<any>(null)
   const [formData, setFormData] = useState<any>(null)
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
 
   useEffect(() => {
@@ -84,6 +89,12 @@ export default function ProfilePage() {
           companyDetails: data.companyDetails || { contactPerson: {}, address: {} },
           gender: data.gender || "",
           bio: data.bio || "",
+          qualification: data.qualification || "",
+          age: data.age !== undefined && data.age !== null ? data.age.toString() : "",
+          languages: data.languages || [],
+          expectedSalaryMin: data.expectedSalary?.min ? data.expectedSalary.min.toString() : "",
+          expectedSalaryMax: data.expectedSalary?.max ? data.expectedSalary.max.toString() : "",
+          expectedSalaryPeriod: data.expectedSalary?.period || 'monthly',
         })
       } catch (err: any) {
         setError(err.message)
@@ -198,6 +209,15 @@ export default function ProfilePage() {
             ? Math.max(0, Number(formData.experience))
             : undefined,
         isFresher: formData.isFresher,
+        qualification: formData.qualification || "",
+        age: formData.age ? Number(formData.age) : undefined,
+        languages: formData.languages || [],
+        expectedSalary: {
+          min: Math.max(0, parseFloat(formData.expectedSalaryMin) || 0),
+          max: Math.max(0, parseFloat(formData.expectedSalaryMax) || 0),
+          currency: 'INR',
+          period: formData.expectedSalaryPeriod || 'monthly',
+        },
       }
       await apiClient.updateProfile(dataToSave)
       setProfile(dataToSave)
@@ -243,82 +263,11 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      {/* Navigation */}
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link
-            href={user?.role === 'employer' ? "/dashboard/employer" : "/dashboard/worker"}
-            className="text-xl font-bold text-foreground flex items-center gap-2"
-          >
-            <img src="/logo.png" alt="Shramik Seva" className="w-8 h-8 object-contain drop-shadow-sm mr-2" />
-            {tCommon("appName")}
-          </Link>
-          <div className="flex items-center gap-4">
-            {/* Desktop Navigation */}
-            <div className="hidden sm:flex items-center gap-4">
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="flex items-center gap-2 bg-transparent text-foreground rounded-full"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon("buttons.logout")}
-              </Button>
-            </div>
+      <AppNavbar user={user} />
 
-            {/* Mobile Menu Button */}
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full sm:hidden"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
 
-      {/* Mobile Navigation Menu (Slider) */}
-      <div
-        className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 sm:hidden transition-opacity duration-300 ${isMobileNavOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        onClick={() => setIsMobileNavOpen(false)}
-      >
-        <div
-          className={`fixed right-0 top-0 h-full w-[280px] bg-card shadow-2xl p-6 transition-transform duration-300 ease-in-out border-l border-border ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-            }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex justify-between items-center mb-8">
-            <span className="font-bold text-lg text-primary">{tCommon('appName')}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => setIsMobileNavOpen(false)}
-            >
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close menu</span>
-            </Button>
-          </div>
-          <div className="space-y-6">
-            <div className="space-y-3 pt-4 border-t border-border">
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 text-destructive hover:bg-destructive/10 rounded-xl py-6 h-auto"
-              >
-                <LogOut className="w-5 h-5 mr-3" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {/* Header */}
         <div className="flex flex-col sm:flex-row justify-between items-center sm:items-start gap-6 mb-10">
           <div className="text-center sm:text-left">
@@ -373,9 +322,9 @@ export default function ProfilePage() {
           </div>
         )}
 
-        <div className="grid md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Main Content */}
-          <div className="md:col-span-2">
+          <div className="lg:col-span-8 space-y-8">
             <Card className="p-6 sm:p-10 bg-card/80 border-border/50 backdrop-blur-xl rounded-[2.5rem] shadow-2xl shadow-primary/5 mb-8">
               <div className="flex items-center gap-4 mb-8">
                 <div className="w-1.5 h-8 bg-primary rounded-full" />
@@ -386,13 +335,13 @@ export default function ProfilePage() {
 
               <div className="space-y-10">
                 {/* Profile Picture */}
-                <div className="flex flex-col sm:flex-row items-center gap-8 p-6 rounded-[2rem] bg-muted/30 border border-border/50">
-                  <div className="relative group">
-                    <div className="w-32 h-32 rounded-[2rem] overflow-hidden border-4 border-background shadow-2xl rotate-3 group-hover:rotate-0 transition-transform duration-500">
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-8 p-6 rounded-[2rem] bg-muted/30 border border-border/50">
+                  <div className="relative group shrink-0">
+                    <div className="w-32 h-32 rounded-[2rem] overflow-hidden border-4 border-background shadow-2xl rotate-3 group-hover:rotate-0 transition-transform duration-500 shrink-0 aspect-square bg-muted flex items-center justify-center">
                       <img
                         src={getProfileImageUrl(formData.profilePicture) || "/placeholder-user.jpg"}
                         alt="Profile"
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover aspect-square block"
                       />
                     </div>
                     {isEditing && (
@@ -401,7 +350,7 @@ export default function ProfilePage() {
                       </div>
                     )}
                   </div>
-                  <div className="text-center sm:text-left space-y-2">
+                  <div className="text-center sm:text-left space-y-2 min-w-0 flex-1">
                     <Label
                       htmlFor="profilePicture"
                       className="text-lg font-bold text-foreground block"
@@ -509,6 +458,25 @@ export default function ProfilePage() {
                       </SelectContent>
                     </Select>
                   </div>
+                  {user?.role === "worker" && (
+                    <div className="space-y-3">
+                      <Label htmlFor="age" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">
+                        Age (Years)*
+                      </Label>
+                      <Input
+                        id="age"
+                        name="age"
+                        type="number"
+                        min="16"
+                        max="80"
+                        placeholder="e.g. 25"
+                        value={formData.age || ""}
+                        onChange={handleInputChange}
+                        disabled={!isEditing}
+                        className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl px-5 transition-all font-medium disabled:opacity-70"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* About Me Section - Dedicated & Nicely Visible */}
@@ -948,6 +916,82 @@ export default function ProfilePage() {
                 )}
                 {user.role === "worker" && (
                   <div className="pt-6 border-t border-border/50 space-y-8">
+                    {/* Education & Languages Known */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                      <div className="space-y-3">
+                        <Label htmlFor="qualification" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 flex items-center gap-1.5">
+                          <GraduationCap className="w-3.5 h-3.5 text-primary" />
+                          Education / Qualification*
+                        </Label>
+                        <Select
+                          onValueChange={(value) =>
+                            setFormData((prev: any) => ({
+                              ...prev,
+                              qualification: value,
+                            }))
+                          }
+                          value={formData.qualification || ""}
+                          disabled={!isEditing}
+                        >
+                          <SelectTrigger className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl px-5 transition-all font-medium disabled:opacity-70">
+                            <SelectValue placeholder="Select Qualification" />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-2xl border-border/50 shadow-xl">
+                            {qualifications.map((q) => (
+                              <SelectItem key={q} value={q} className="rounded-xl my-1">
+                                {tQual.has(q) ? tQual(q) : q}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-3">
+                        <Label htmlFor="languages" className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 flex items-center gap-1.5">
+                          <Languages className="w-3.5 h-3.5 text-primary" />
+                          Languages Known*
+                        </Label>
+                        {isEditing ? (
+                          <div className="flex flex-wrap gap-2 p-2 bg-muted/40 rounded-2xl border border-border/50 min-h-[56px] items-center">
+                            {knownLanguages.map((lang) => {
+                              const isSelected = (formData.languages || []).includes(lang);
+                              return (
+                                <button
+                                  key={lang}
+                                  type="button"
+                                  onClick={() => {
+                                    const current = formData.languages || [];
+                                    const updated = isSelected
+                                      ? current.filter((l: string) => l !== lang)
+                                      : [...current, lang];
+                                    setFormData((prev: any) => ({ ...prev, languages: updated }));
+                                  }}
+                                  className={`text-xs px-3 py-1.5 rounded-full font-medium transition-all ${
+                                    isSelected
+                                      ? "bg-primary text-white shadow-md shadow-primary/20"
+                                      : "bg-background border border-border text-muted-foreground hover:border-primary/50"
+                                  }`}
+                                >
+                                  {tLang.has(lang) ? tLang(lang) : lang}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-2 p-3 bg-muted/30 rounded-2xl border border-border/50 min-h-[56px] items-center">
+                            {(formData.languages && formData.languages.length > 0) ? (
+                              formData.languages.map((lang: string, idx: number) => (
+                                <span key={idx} className="text-xs px-3 py-1 bg-primary/10 text-primary font-semibold rounded-full border border-primary/20">
+                                  {tLang.has(lang) ? tLang(lang) : lang}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-sm text-muted-foreground italic">No languages specified</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
                       <div className="space-y-3">
                         <Label
@@ -1096,6 +1140,86 @@ export default function ProfilePage() {
                       </div>
                     </div>
 
+                    {/* Expected Salary Configuration */}
+                    <div className="space-y-4 pt-4 border-t border-border/40">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1 flex items-center gap-1.5">
+                          <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
+                          {t("expectedSalary") || "Expected Salary"}*
+                        </Label>
+                        {isEditing && (
+                          <div className="flex items-center bg-muted/60 p-1 rounded-xl border border-border/40 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => setFormData((prev: any) => ({ ...prev, expectedSalaryPeriod: 'monthly' }))}
+                              className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                                formData.expectedSalaryPeriod === 'monthly'
+                                  ? "bg-primary text-white shadow-sm"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Monthly
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFormData((prev: any) => ({ ...prev, expectedSalaryPeriod: 'daily' }))}
+                              className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                                formData.expectedSalaryPeriod === 'daily'
+                                  ? "bg-primary text-white shadow-sm"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Daily
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {isEditing ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <span className="text-xs text-muted-foreground px-1 font-medium">Minimum (₹)</span>
+                            <div className="relative">
+                              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold text-sm">₹</span>
+                              <Input
+                                name="expectedSalaryMin"
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 15000"
+                                value={formData.expectedSalaryMin || ""}
+                                onChange={handleInputChange}
+                                className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl pl-9 pr-4 transition-all font-medium"
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-1.5">
+                            <span className="text-xs text-muted-foreground px-1 font-medium">Maximum (₹, optional)</span>
+                            <div className="relative">
+                              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-semibold text-sm">₹</span>
+                              <Input
+                                name="expectedSalaryMax"
+                                type="number"
+                                min="0"
+                                placeholder="e.g. 20000"
+                                value={formData.expectedSalaryMax || ""}
+                                onChange={handleInputChange}
+                                className="bg-muted/50 border-border/50 text-foreground h-14 rounded-2xl pl-9 pr-4 transition-all font-medium"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-2xl bg-muted/30 border border-border/50 flex items-center gap-3">
+                          <span className="inline-flex items-center gap-1 text-base font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 rounded-xl">
+                            <IndianRupee className="w-4 h-4" />
+                            {formData.expectedSalaryMin && Number(formData.expectedSalaryMin) > 0
+                              ? `${formData.expectedSalaryMax && Number(formData.expectedSalaryMax) > 0 ? `₹${Number(formData.expectedSalaryMin).toLocaleString('en-IN')} – ₹${Number(formData.expectedSalaryMax).toLocaleString('en-IN')}` : `From ₹${Number(formData.expectedSalaryMin).toLocaleString('en-IN')}`} / ${formData.expectedSalaryPeriod === 'daily' ? 'day' : 'month'}`
+                              : "Not specified (Negotiable)"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="pt-8 border-t border-border/50 space-y-8">
                       <div className="flex items-center gap-3">
                         <Briefcase className="w-5 h-5 text-primary" />
@@ -1204,7 +1328,7 @@ export default function ProfilePage() {
           </div>
 
           {/* Sidebar */}
-          <div className="space-y-6">
+          <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
             <Card className="p-8 bg-card/80 border-border/50 backdrop-blur-xl rounded-[2.5rem] shadow-xl shadow-primary/5 flex flex-col items-center text-center">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center text-primary mb-4 border border-primary/20">
                 <Star className="w-8 h-8 fill-primary" />
@@ -1260,27 +1384,47 @@ export default function ProfilePage() {
               </div>
             </Card>
 
-            <div className="space-y-3">
+            <div className="flex flex-col gap-4">
               {user.role === "worker" && (
-                <Link href="/dashboard/worker">
+                <Link href="/dashboard/worker" className="block w-full">
                   <Button className="w-full h-14 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-2xl font-bold transition-all shadow-lg shadow-primary/5">
                     {t("viewDashboard")}
                   </Button>
                 </Link>
               )}
               {user.role === "employer" && (
-                <Link href="/dashboard/employer">
+                <Link href="/dashboard/employer" className="block w-full">
                   <Button className="w-full h-14 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-2xl font-bold transition-all shadow-lg shadow-primary/5">
                     {t("viewDashboard")}
                   </Button>
                 </Link>
               )}
-              <Button
-                variant="outline"
-                className="w-full h-14 bg-background border-border/50 rounded-2xl font-bold hover:bg-primary/10 hover:text-primary transition-all"
-              >
-                {t("downloadCV")}
-              </Button>
+              {user.role === "worker" && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    const cvDoc = profile?.documents?.find((doc: any) =>
+                      doc.type === "biodata" ||
+                      doc.type === "cv" ||
+                      doc.name?.toLowerCase().includes('biodata') ||
+                      doc.name?.toLowerCase().includes('resume') ||
+                      doc.name?.toLowerCase().includes('cv')
+                    )
+                    if (cvDoc?.url) {
+                      openDocumentSafely(cvDoc.url, { title: cvDoc.name || 'CV' })
+                    } else {
+                      const uploadSec = document.getElementById('document-upload-section')
+                      if (uploadSec) {
+                        uploadSec.scrollIntoView({ behavior: 'smooth' })
+                      }
+                    }
+                  }}
+                  className="w-full h-14 bg-background border-border/50 rounded-2xl font-bold hover:bg-primary/10 hover:text-primary transition-all flex items-center justify-center gap-2"
+                >
+                  <FileText className="w-4 h-4 mr-2" />
+                  {t("downloadCV")}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="w-full h-14 bg-background border-border/50 rounded-2xl font-bold hover:bg-primary/10 hover:text-primary transition-all text-primary"

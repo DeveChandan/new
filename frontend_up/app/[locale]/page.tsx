@@ -32,7 +32,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useTranslations } from 'next-intl'
 import PublicNavbar from "@/components/PublicNavbar"
-import ThreeBackground from "@/components/ThreeBackground"
+import dynamic from "next/dynamic"
+
+const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), {
+  ssr: false,
+})
 import { workerTypeSkills } from "@/lib/worker-data"
 
 interface SiteStats {
@@ -269,7 +273,7 @@ export default function LandingPage() {
       <PublicNavbar isHomePage />
 
       {/* ================= HERO SECTION ================= */}
-      <section className="relative pt-6 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden z-10">
+      <section className="relative pt-6 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden z-10 dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(99,102,241,0.12),transparent)]">
         <ThreeBackground />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/40 to-background pointer-events-none z-0" />
 
@@ -387,7 +391,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-500/10 via-card to-background border-2 border-emerald-500/30 shadow-xl overflow-hidden flex flex-col justify-between group hover:border-emerald-500/60 transition-all duration-300"
+              className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-500/10 via-card to-background border-2 border-emerald-500/30 dark:border-emerald-500/50 shadow-xl dark:shadow-2xl dark:shadow-black/50 overflow-hidden flex flex-col justify-between group hover:border-emerald-500/60 dark:hover:border-emerald-400/80 transition-all duration-300"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -435,7 +439,7 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.4 }}
-              className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-primary/10 via-card to-background border-2 border-primary/30 shadow-xl overflow-hidden flex flex-col justify-between group hover:border-primary/60 transition-all duration-300"
+              className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-primary/10 via-card to-background border-2 border-primary/30 dark:border-primary/50 shadow-xl dark:shadow-2xl dark:shadow-black/50 overflow-hidden flex flex-col justify-between group hover:border-primary/60 dark:hover:border-primary/80 transition-all duration-300"
             >
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -483,7 +487,7 @@ export default function LandingPage() {
 
 
       {/* ================= BROWSE BY CITY ================= */}
-      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 relative z-10">
+      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 relative z-10 border-y border-border/80 bg-muted/30 dark:bg-card/30">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-2xl mx-auto mb-8">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground">
@@ -500,7 +504,7 @@ export default function LandingPage() {
                 key={city}
                 type="button"
                 onClick={() => handleCityClick(city)}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-card border border-border hover:border-primary/60 hover:bg-primary/5 hover:text-primary text-xs sm:text-sm font-semibold transition-all shadow-2xs hover:scale-105 active:scale-95"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-card border border-border/80 dark:border-border hover:border-primary/60 hover:bg-primary/5 hover:text-primary text-xs sm:text-sm font-semibold transition-all shadow-xs hover:scale-105 active:scale-95"
               >
                 <MapPin className="w-3.5 h-3.5 text-primary" />
                 <span>Jobs in {city}</span>
@@ -511,9 +515,9 @@ export default function LandingPage() {
       </section>
 
       {/* ================= 100% FREE & ANTI-FRAUD ADVISORY ================= */}
-      <section className="py-8 px-4 sm:px-6 lg:px-8 relative z-10">
+      <section className="py-10 px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="max-w-5xl mx-auto">
-          <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 border-2 border-amber-500/40 shadow-xl overflow-hidden">
+          <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-rose-500/15 dark:from-amber-500/20 dark:via-orange-500/15 dark:to-rose-500/20 border-2 border-amber-500/40 dark:border-amber-500/50 shadow-xl dark:shadow-2xl dark:shadow-black/40 overflow-hidden">
             <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
               <div className="w-14 h-14 rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 shadow-inner">
                 <AlertTriangle className="w-8 h-8" />
@@ -542,7 +546,7 @@ export default function LandingPage() {
       </section>
 
       {/* ================= WHY CHOOSE SHRAMIK SEVA ================= */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 bg-muted/20 border-t border-border/50">
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 bg-muted/30 dark:bg-card/25 border-y border-border/80">
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary mb-2">
@@ -588,7 +592,7 @@ export default function LandingPage() {
               return (
                 <div
                   key={idx}
-                  className="p-6 rounded-3xl bg-card border border-border/60 hover:border-primary/50 transition-all duration-300 shadow-sm hover:shadow-xl space-y-4"
+                  className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border hover:border-primary/50 transition-all duration-300 shadow-sm hover:shadow-xl dark:shadow-lg dark:shadow-black/30 space-y-4"
                 >
                   <div className={`w-12 h-12 rounded-2xl flex items-center justify-center border ${pillar.color}`}>
                     <Icon className="w-6 h-6" />
@@ -603,7 +607,8 @@ export default function LandingPage() {
       </section>
 
       {/* ================= HOW IT WORKS (DUAL TABS) ================= */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10">
+      {/* ================= HOW IT WORKS (DUAL TABS) ================= */}
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 border-b border-border/80">
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-10">
             <h2 className="text-3xl sm:text-4xl font-black text-foreground">
@@ -614,7 +619,7 @@ export default function LandingPage() {
             </p>
 
             {/* Interactive Toggle */}
-            <div className="inline-flex items-center p-1.5 bg-muted/60 rounded-2xl border border-border mt-6">
+            <div className="inline-flex items-center p-1.5 bg-muted/60 dark:bg-card rounded-2xl border border-border dark:border-border/90 mt-6 shadow-xs">
               <button
                 type="button"
                 onClick={() => setHowItWorksTab("worker")}
@@ -644,17 +649,17 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
             {howItWorksTab === "worker" ? (
               <>
-                <div className="p-6 rounded-3xl bg-card border border-border/80 text-center space-y-3 relative">
+                <div className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border text-center space-y-3 relative shadow-xs dark:shadow-lg dark:shadow-black/30">
                   <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-black text-lg mx-auto">1</div>
                   <h3 className="text-base font-bold text-foreground">Pick Your Trade & City</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">Choose your work category, select your expected salary, and pinpoint your service location.</p>
                 </div>
-                <div className="p-6 rounded-3xl bg-card border border-border/80 text-center space-y-3 relative">
+                <div className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border text-center space-y-3 relative shadow-xs dark:shadow-lg dark:shadow-black/30">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-lg mx-auto">2</div>
                   <h3 className="text-base font-bold text-foreground">Message HR Directly</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">No waiting. Send a direct in-app message to employers and arrange your shift or interview.</p>
                 </div>
-                <div className="p-6 rounded-3xl bg-card border border-border/80 text-center space-y-3 relative">
+                <div className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border text-center space-y-3 relative shadow-xs dark:shadow-lg dark:shadow-black/30">
                   <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-lg mx-auto">3</div>
                   <h3 className="text-base font-bold text-foreground">Work & Track Wages</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">Start work with OTP check-ins. Track shift hours, attendance, and get paid transparently.</p>
@@ -662,17 +667,17 @@ export default function LandingPage() {
               </>
             ) : (
               <>
-                <div className="p-6 rounded-3xl bg-card border border-border/80 text-center space-y-3 relative">
+                <div className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border text-center space-y-3 relative shadow-xs dark:shadow-lg dark:shadow-black/30">
                   <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-black text-lg mx-auto">1</div>
                   <h3 className="text-base font-bold text-foreground">Post Job in 2 Mins</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">Specify worker role, job site location pin, daily or monthly salary, and shift timings.</p>
                 </div>
-                <div className="p-6 rounded-3xl bg-card border border-border/80 text-center space-y-3 relative">
+                <div className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border text-center space-y-3 relative shadow-xs dark:shadow-lg dark:shadow-black/30">
                   <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-lg mx-auto">2</div>
                   <h3 className="text-base font-bold text-foreground">Call or Message Directly</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">Nearby verified skilled workers receive your vacancy. Connect with candidates instantly via phone or in-app message.</p>
                 </div>
-                <div className="p-6 rounded-3xl bg-card border border-border/80 text-center space-y-3 relative">
+                <div className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border text-center space-y-3 relative shadow-xs dark:shadow-lg dark:shadow-black/30">
                   <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-lg mx-auto">3</div>
                   <h3 className="text-base font-bold text-foreground">Track Shift Attendance</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">Automate worker shift logs, verify clock-in with OTP, and manage site attendance easily.</p>
@@ -684,7 +689,7 @@ export default function LandingPage() {
       </section>
 
       {/* ================= REAL LIVE PLATFORM METRICS FROM DB (/api/site/stats) ================= */}
-      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 relative z-10 bg-primary/5 border-y border-primary/20">
+      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 relative z-10 bg-primary/5 dark:bg-primary/10 border-y border-primary/20 dark:border-primary/30">
         <div className="max-w-7xl mx-auto">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
             {[
@@ -695,7 +700,7 @@ export default function LandingPage() {
             ].map((st, i) => {
               const Icon = st.icon
               return (
-                <div key={i} className="p-6 rounded-3xl bg-card/80 border border-border/60 shadow-xs">
+                <div key={i} className="p-6 rounded-3xl bg-card border border-border/80 dark:border-border shadow-xs dark:shadow-lg dark:shadow-black/25">
                   <Icon className={`w-8 h-8 ${st.color} mx-auto mb-2`} />
                   <div className={`text-3xl sm:text-4xl font-black ${st.color} tracking-tight`}>
                     {st.value}
@@ -711,7 +716,7 @@ export default function LandingPage() {
       </section>
 
       {/* ================= TESTIMONIALS COMING FROM DATABASE (/api/site/testimonials) ================= */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 overflow-hidden">
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 overflow-hidden bg-muted/20 dark:bg-card/25 border-b border-border/80">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary mb-2">
@@ -744,7 +749,7 @@ export default function LandingPage() {
                 {marqueeTestimonials.map((item, idx) => (
                   <div
                     key={`${item._id}-${idx}`}
-                    className="w-[320px] sm:w-[400px] p-6 sm:p-7 rounded-3xl bg-card border border-border/80 shadow-md flex flex-col justify-between shrink-0 hover:border-primary/50 transition-all duration-300"
+                    className="w-[320px] sm:w-[400px] p-6 sm:p-7 rounded-3xl bg-card border border-border/80 dark:border-border shadow-md dark:shadow-2xl dark:shadow-black/40 flex flex-col justify-between shrink-0 hover:border-primary/50 transition-all duration-300"
                   >
                     <div>
                       <div className="flex items-center justify-between mb-3">
@@ -793,7 +798,7 @@ export default function LandingPage() {
       {/* ================= MOBILE APP SHOWCASE BANNER ================= */}
       <section className="py-10 px-4 sm:px-6 lg:px-8 relative z-10 my-6">
         <div className="max-w-5xl mx-auto">
-          <div className="relative p-8 sm:p-12 rounded-3xl bg-gradient-to-r from-primary via-indigo-900 to-slate-900 text-white shadow-2xl overflow-hidden">
+          <div className="relative p-8 sm:p-12 rounded-3xl bg-gradient-to-r from-primary via-indigo-900 to-slate-900 dark:from-primary/90 dark:via-indigo-950 dark:to-slate-950 text-white shadow-2xl border-2 border-primary/30 dark:border-primary/50 overflow-hidden">
             <div className="flex flex-col md:flex-row items-center justify-between gap-8">
               <div className="space-y-4 max-w-xl text-center md:text-left">
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white border border-white/20">
@@ -853,7 +858,7 @@ export default function LandingPage() {
       </section>
 
       {/* ================= FINAL CTA ================= */}
-      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 text-center">
+      <section className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 relative z-10 text-center border-t border-border/80 bg-gradient-to-b from-background via-muted/20 to-background dark:via-card/30">
         <div className="max-w-4xl mx-auto space-y-6">
           <h2 className="text-3xl sm:text-5xl font-black text-foreground tracking-tight">
             Ready to Start Earning or Hiring Today?
@@ -878,8 +883,9 @@ export default function LandingPage() {
         </div>
       </section>
 
+
       {/* ================= WORKINDIA-STYLE RICH FOOTER ================= */}
-      <footer className="border-t border-border pt-16 pb-12 px-4 sm:px-6 lg:px-8 bg-card/60 relative z-10">
+      <footer className="border-t border-border/80 pt-16 pb-12 px-4 sm:px-6 lg:px-8 bg-card/60 dark:bg-card/90 relative z-10">
         <div className="max-w-7xl mx-auto space-y-12">
           {/* Main Footer Links */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8">

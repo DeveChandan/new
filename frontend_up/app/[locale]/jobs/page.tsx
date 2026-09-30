@@ -17,6 +17,7 @@ import { useTranslationLocale } from '@/hooks/useTranslation'
 import { NotificationBell } from "@/components/NotificationBell"
 import { CompactJobCard } from "@/components/CompactJobCard"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import AppNavbar from "@/components/AppNavbar"
 
 function JobsContent() {
   const t = useTranslations('Jobs')
@@ -34,7 +35,6 @@ function JobsContent() {
   const [loadingApplied, setLoadingApplied] = useState(false)
   const [error, setError] = useState("")
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [filters, setFilters] = useState({
     location: "",
     skills: [] as string[],
@@ -121,6 +121,8 @@ function JobsContent() {
 
   // Fetch All Jobs
   useEffect(() => {
+    const controller = new AbortController()
+
     const fetchJobs = async () => {
       try {
         setLoading(true)
@@ -135,19 +137,26 @@ function JobsContent() {
           workType: filters.workType === "all" ? undefined : filters.workType,
           pageNumber: currentPage,
           locale,
-        })
+        }, { signal: controller.signal })
         setJobs(response.jobs || [])
         setTotalPages(response.pages || 1)
       } catch (err: any) {
-        setError(err.message)
+        if (err.name !== 'AbortError') {
+          setError(err.message)
+        }
       } finally {
-        setLoading(false)
+        if (!controller.signal.aborted) {
+          setLoading(false)
+        }
       }
     }
 
     if (user) {
       const timer = setTimeout(fetchJobs, 300)
-      return () => clearTimeout(timer)
+      return () => {
+        clearTimeout(timer)
+        controller.abort()
+      }
     }
   }, [searchQuery, filters, currentPage, locale, user])
 
@@ -223,137 +232,10 @@ function JobsContent() {
 
   return (
     <>
-      <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-        <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-          {/* Navigation content same as before but keeping it clean */}
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-            <Link href="/jobs" className="flex items-center gap-2 group">
-              <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
-              <span className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-                {tCommon('appName')}
-              </span>
-            </Link>
-            <div className="flex gap-3 items-center">
-              {user.role === "employer" && (
-                <Link href="/jobs/create">
-                  <Button className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-full">
-                    <Plus className="w-4 h-4" />
-                    {tNav('postJob')}
-                  </Button>
-                </Link>
-              )}
-              <NotificationBell />
-              <div className="hidden md:flex items-center gap-4">
-                {user.role === "worker" && (
-                  <>
-                    <Link href="/dashboard/worker">
-                      <Button variant="ghost" className="rounded-full">
-                        {tNav('dashboard')}
-                      </Button>
-                    </Link>
-                    <Link href="/messages">
-                      <Button variant="ghost" className="rounded-full">
-                        {tNav('messages')}
-                      </Button>
-                    </Link>
-                  </>
-                )}
-                {/* Profile removed from here as per request */}
-                <LanguageSwitcher />
-                <ThemeToggle />
-                <Button
-                  onClick={handleLogout}
-                  variant="outline"
-                  className="flex items-center gap-2 rounded-full"
-                >
-                  <LogOut className="w-4 h-4" />
-                  {tCommon('buttons.logout')}
-                </Button>
-              </div>
+      <div className="min-h-screen bg-background">
+        <AppNavbar user={user} />
 
-              <Button
-                variant="outline"
-                size="icon"
-                className="rounded-full md:hidden"
-                onClick={() => setIsMobileNavOpen(true)}
-              >
-                <Menu className="h-5 w-5" />
-                <span className="sr-only">Open navigation menu</span>
-              </Button>
-            </div>
-          </div>
-        </nav>
-
-        <div
-          className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 md:hidden transition-opacity duration-300 ${isMobileNavOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-            }`}
-          onClick={() => setIsMobileNavOpen(false)}
-        >
-          <div
-            className={`fixed right-0 top-0 h-full w-[280px] bg-card shadow-2xl p-6 transition-transform duration-300 ease-in-out border-l border-border ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-              }`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-center mb-8">
-              <span className="font-bold text-lg text-primary">{tCommon('appName')}</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="rounded-full"
-                onClick={() => setIsMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close menu</span>
-              </Button>
-            </div>
-            <div className="space-y-6">
-              <div className="space-y-3">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">Navigation</p>
-                {user.role === "worker" && (
-                  <>
-                    <Link href="/dashboard/worker" onClick={() => setIsMobileNavOpen(false)}>
-                      <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                        <Briefcase className="w-5 h-5 mr-3 text-primary" />
-                        {tNav('dashboard')}
-                      </Button>
-                    </Link>
-                    <Link href="/messages" onClick={() => setIsMobileNavOpen(false)}>
-                      <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto">
-                        <MessageSquare className="w-5 h-5 mr-3 text-primary" />
-                        {tNav('messages')}
-                      </Button>
-                    </Link>
-                  </>
-                )}
-                {/* Profile removed from mobile menu */}
-              </div>
-              <div className="space-y-3 pt-4 border-t border-border">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">Settings</p>
-                <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-muted/50">
-                  <span className="text-sm font-medium">Language</span>
-                  <LanguageSwitcher />
-                </div>
-                <div className="flex items-center justify-between px-2 py-2 rounded-lg bg-muted/50">
-                  <span className="text-sm font-medium">Theme</span>
-                  <ThemeToggle />
-                </div>
-              </div>
-              <div className="space-y-3 pt-4 border-t border-border">
-                <Button
-                  onClick={handleLogout}
-                  variant="ghost"
-                  className="w-full justify-start flex items-center gap-2 text-destructive hover:bg-destructive/10 rounded-xl py-6 h-auto"
-                >
-                  <LogOut className="w-5 h-5 mr-3" />
-                  {tCommon('buttons.logout')}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-1 overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex-1">
           <div className="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
             <div className="flex-1 w-full">
               <h1 className="text-3xl sm:text-4xl font-bold text-foreground mb-2 flex items-center gap-3">
@@ -364,7 +246,7 @@ function JobsContent() {
             </div>
             <Button
               variant="outline"
-              className="lg:hidden w-full sm:w-auto rounded-xl h-12 bg-card border-border/50 hover:bg-accent transition-all group"
+              className="lg:hidden w-full sm:w-auto rounded-xl h-12 bg-card border-border hover:bg-accent transition-all group"
               onClick={() => setIsSidebarOpen(true)}
             >
               <Filter className="w-4 h-4 mr-2 text-primary group-hover:scale-110 transition-transform" />
@@ -372,8 +254,8 @@ function JobsContent() {
             </Button>
           </div>
 
-          <div className="lg:grid lg:grid-cols-4 lg:gap-8 h-full">
-            <div className="lg:col-span-1 hidden lg:block">
+          <div className="lg:grid lg:grid-cols-4 lg:gap-8 items-start">
+            <aside className="lg:col-span-1 hidden lg:block sticky top-24 self-start z-20">
               <FilterSidebar
                 onApplyFilters={(f: any) => setFilters(f)}
                 onResetFilters={() =>
@@ -391,7 +273,7 @@ function JobsContent() {
                 isMobileOpen={false}
                 onCloseMobile={() => setIsSidebarOpen(false)}
               />
-            </div>
+            </aside>
 
             {isSidebarOpen && (
               <div
@@ -447,7 +329,7 @@ function JobsContent() {
                 <div className="space-y-4">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-primary fill-primary/20" />
-                    <h2 className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                    <h2 className="text-xl font-bold bg-gradient-to-r from-primary via-indigo-600 to-violet-600 dark:from-primary dark:via-indigo-400 dark:to-cyan-400 bg-clip-text text-transparent">
                       {t('recommendations.title')}
                     </h2>
                   </div>

@@ -33,6 +33,7 @@ const applicationSchema = mongoose.Schema(
 );
 
 // Create indexes for efficient queries
+applicationSchema.index({ job: 1, worker: 1 });
 applicationSchema.index({ job: 1, status: 1 });
 applicationSchema.index({ worker: 1, status: 1 });
 applicationSchema.index({ createdAt: -1 });

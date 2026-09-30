@@ -18,6 +18,11 @@ const nextConfig = {
       },
     ],
   },
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production' ? {
+      exclude: ['error'],
+    } : false,
+  },
   async rewrites() {
     // If NEXT_PUBLIC_BACKEND_URL is defined, use that, else default to localhost:5000
     const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:5000';

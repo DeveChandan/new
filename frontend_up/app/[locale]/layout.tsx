@@ -102,9 +102,16 @@ export default async function RootLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} suppressHydrationWarning className="scroll-smooth">
+    <html lang={locale} suppressHydrationWarning className="scroll-smooth" data-scroll-behavior="smooth">
       <head>
         <meta charSet="utf-8" />
+        {process.env.NODE_ENV === "production" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){if(typeof window!=="undefined"){var n=function(){};window.console.log=n;window.console.info=n;window.console.debug=n;window.console.trace=n;window.console.table=n;}})();`,
+            }}
+          />
+        )}
       </head>
       <body className={`${notoSans.variable} ${notoSans.className} antialiased bg-background text-foreground`} suppressHydrationWarning>
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem storageKey="shramik-theme">

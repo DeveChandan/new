@@ -1,9 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Bell } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
     Popover,
     PopoverContent,
@@ -16,37 +14,30 @@ export function NotificationBell() {
     const { unreadCount, fetchUnreadCount } = useNotification();
     const [isOpen, setIsOpen] = useState(false);
 
-    useEffect(() => {
-        // Initial fetch is handled in the provider, but we can refetch on mount if needed
-        // fetchUnreadCount(); 
-    }, []);
-
     const handleOpenChange = (open: boolean) => {
         setIsOpen(open);
-        // No fetchUnreadCount here; unreadCount is kept in sync globally via sockets
     }
 
     return (
         <Popover open={isOpen} onOpenChange={handleOpenChange}>
             <PopoverTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative rounded-full hover:bg-accent"
+                <button
+                    type="button"
+                    className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl border border-border/70 bg-card/80 hover:bg-accent/80 text-muted-foreground hover:text-foreground shadow-xs transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+                    aria-label="Notifications"
                 >
-                    <Bell className="h-5 w-5" />
+                    <Bell className="h-4 w-4" />
                     {unreadCount > 0 && (
-                        <Badge
-                            variant="destructive"
-                            className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
+                        <span
+                            className="absolute -top-1 -right-1 min-w-4 h-4 px-1 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold shadow-xs animate-pulse"
                         >
                             {unreadCount > 9 ? "9+" : unreadCount}
-                        </Badge>
+                        </span>
                     )}
                     <span className="sr-only">Notifications</span>
-                </Button>
+                </button>
             </PopoverTrigger>
-            <PopoverContent className="w-80 p-0" align="end">
+            <PopoverContent className="w-80 sm:w-96 p-0 rounded-2xl border border-border/80 bg-popover shadow-2xl overflow-hidden" align="end">
                 <NotificationDropdown onClose={() => setIsOpen(false)} onUpdate={fetchUnreadCount} />
             </PopoverContent>
         </Popover>

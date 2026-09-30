@@ -60,8 +60,13 @@ function escapeRegex(text) {
   return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
 }
 
+const { getClientIp, normalizeIp, isLocalOrInternalIp } = require('./clientIp');
+
 module.exports = {
   getDistance,
   getLocale,
   escapeRegex,
+  getClientIp,
+  normalizeIp,
+  isLocalOrInternalIp,
 };

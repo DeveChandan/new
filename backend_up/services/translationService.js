@@ -461,10 +461,23 @@ async function translateUser(user, targetLang) {
         if (userObj.locationName) {
             userObj.locationName = await translateText(userObj.locationName, targetLang);
         }
+        // Constant profile attributes (handled by client-side localization dictionaries)
+        if (user.qualification !== undefined) {
+            userObj.qualification = user.qualification;
+        }
+        if (user.age !== undefined) {
+            userObj.age = user.age;
+        }
+        if (user.languages !== undefined) {
+            userObj.languages = user.languages;
+        }
 
-        // Preserve numeric values that might get lost in object spreading/translation rebuilding
+        // Preserve numeric values and subdocuments that might get lost in object spreading/translation rebuilding
         if (user.hourlyRate !== undefined) {
             userObj.hourlyRate = user.hourlyRate;
+        }
+        if (user.expectedSalary !== undefined) {
+            userObj.expectedSalary = user.expectedSalary;
         }
 
         // Preserve arrays that aren't explicitly translated

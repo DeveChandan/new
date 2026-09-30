@@ -169,7 +169,11 @@
         "na": "N/A",
         "showing": "Showing",
         "workerId": "Worker ID: {id}",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "পুৰুষ",
+        "female": "মহিলা",
+        "other": "অন্যান্য",
+        "yrs": "বছৰ"
     },
     "Navigation": {
         "home": "হোম",
@@ -769,7 +773,8 @@
                 "noReviews": "এখনও কোন পর্যালোচনা নাই",
                 "viewProfile": "প্ৰফাইল চাওক",
                 "noSkills": "কোন দক্ষতা তালিকাভুক্ত নাই",
-                "errorFetch": "কর্মী আনতে ব্যর্থ হয়েছে।"
+                "errorFetch": "কর্মী আনতে ব্যর্থ হয়েছে।",
+                "negotiable": "আলোচনা সাপেক্ষ"
             },
             "hiredJobsPage": {
                 "title": "নিয়োগকৃত কর্মীরা",
@@ -894,7 +899,9 @@
         "selectJobToHire": "অনুগ্রহ কৰে নিয়োগের জন্য একটি কাজ নির্বাচন কৰক।",
         "backToJobs": "কাজে পিছলৈ",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "প্ৰত্যাশিত দৰমহা",
+        "negotiable": "আলোচনা সাপেক্ষ"
     },
     "Messages": {
         "title": "বাৰ্তা",
@@ -1460,5 +1467,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "দশম শ্ৰেণীৰ তলৰ",
+        "10th Pass": "দশম শ্ৰেণী উত্তীৰ্ণ",
+        "12th Pass": "দ্বাদশ শ্ৰেণী উত্তীৰ্ণ",
+        "Diploma": "ডিপ্ল'মা",
+        "Graduate": "স্নাতক",
+        "Post Graduate": "স্নাতকোত্তৰ",
+        "below_10th": "দশম শ্ৰেণীৰ তলৰ",
+        "10th_pass": "দশম শ্ৰেণী উত্তীৰ্ণ",
+        "12th_pass": "দ্বাদশ শ্ৰেণী উত্তীৰ্ণ",
+        "diploma": "ডিপ্ল'মা",
+        "graduate": "স্নাতক",
+        "post_graduate": "স্নাতকোত্তৰ"
+    },
+    "Languages": {
+        "Hindi": "হিন্দী",
+        "English": "ইংৰাজী",
+        "Bengali": "বাংলা",
+        "Marathi": "মাৰাঠী",
+        "Gujarati": "গুজৰাটী",
+        "Tamil": "তামিল",
+        "Telugu": "তেলেগু",
+        "Kannada": "কন্নড়",
+        "Malayalam": "মালায়ালম",
+        "Odia": "ওড়িয়া",
+        "Punjabi": "পাঞ্জাবী",
+        "Assamese": "অসমীয়া",
+        "Urdu": "উৰ্দু"
     }
 }

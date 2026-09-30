@@ -14,6 +14,7 @@ import { useTranslations } from 'next-intl'
 import { NotificationBell } from "@/components/NotificationBell"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
 import { ThemeToggle } from "@/components/theme-toggle"
+import AppNavbar from "@/components/AppNavbar"
 
 interface WorkLog {
   _id: string;
@@ -49,7 +50,6 @@ export default function WorkerWorkLogsPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
   useEffect(() => {
     if (!authLoading && (!user || user.role !== "worker")) {
@@ -171,105 +171,9 @@ export default function WorkerWorkLogsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href="/dashboard/worker" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-              <ArrowLeft className="w-5 h-5 text-primary" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold text-muted-foreground uppercase tracking-widest leading-none mb-1">
-                {tLogs('backToDashboard')}
-              </span>
-              <span className="text-lg font-black text-foreground leading-none">
-                Activity Logs
-              </span>
-            </div>
-          </Link>
+      <AppNavbar user={user} showBack backHref="/dashboard/worker" backText={tLogs('backToDashboard')} />
 
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-4">
-              <Link href="/profile">
-                <Button variant="ghost" className="text-foreground hover:bg-accent font-bold rounded-xl px-6">
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-              <NotificationBell />
-              <LanguageSwitcher />
-              <ThemeToggle />
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="flex items-center gap-2 border-border/50 bg-background text-foreground rounded-xl font-bold px-6 h-11 hover:bg-accent transition-all"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 sm:hidden">
-              <NotificationBell />
-              <ThemeToggle />
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-xl sm:hidden border-border/50"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
 
-      {/* Mobile Navigation Menu (Slider) */}
-      <div
-        className={`fixed inset-0 bg-background/80 backdrop-blur-sm z-50 sm:hidden transition-opacity duration-300 ${isMobileNavOpen ? "opacity-100" : "opacity-0 pointer-events-none"
-          }`}
-        onClick={() => setIsMobileNavOpen(false)}
-      >
-        <div
-          className={`fixed right-0 top-0 h-full w-[280px] bg-card shadow-2xl p-6 transition-transform duration-300 ease-in-out border-l border-border ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-            }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex justify-between items-center mb-8">
-            <span className="font-bold text-lg text-primary">{tCommon('appName')}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              onClick={() => setIsMobileNavOpen(false)}
-            >
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close menu</span>
-            </Button>
-          </div>
-          <div className="space-y-6">
-            <Link href="/profile" onClick={() => setIsMobileNavOpen(false)}>
-              <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-xl py-6 h-auto font-bold">
-                <User className="w-5 h-5 mr-3" />
-                {tCommon('navigation.profile')}
-              </Button>
-            </Link>
-            <div className="space-y-3 pt-4 border-t border-border">
-              <div className="flex items-center justify-between px-4 mb-4">
-                <span className="text-sm font-bold text-muted-foreground">Theme</span>
-                <ThemeToggle />
-              </div>
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 text-destructive hover:bg-destructive/10 rounded-xl py-6 h-auto"
-              >
-                <LogOut className="w-5 h-5 mr-3" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
         <div className="mb-10 text-center sm:text-left">

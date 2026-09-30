@@ -16,6 +16,7 @@ import { Link } from "@/navigation"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useTranslations } from 'next-intl'
 import { WorklogAccessModal } from "@/components/WorklogAccessModal"
+import AppNavbar from "@/components/AppNavbar"
 
 export default function HiredJobsPage() {
   const t = useTranslations('Dashboard.employer')
@@ -27,7 +28,6 @@ export default function HiredJobsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [subscription, setSubscription] = useState<any>(null)
   const [showAccessModal, setShowAccessModal] = useState(false)
   const [pendingRedirectUrl, setPendingRedirectUrl] = useState("")
@@ -82,98 +82,12 @@ export default function HiredJobsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      {/* Navigation */}
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href="/dashboard/employer" className="flex items-center gap-2 text-foreground hover:text-primary transition w-fit">
-            <Button variant="ghost" size="icon" className="sm:hidden rounded-full">
-              <ArrowLeft className="w-4 h-4" />
-              <span className="sr-only">{tHired('backToDashboard')}</span>
-            </Button>
-            <Button variant="ghost" className="hidden sm:flex items-center gap-2 rounded-full"> {/* Simplified className */}
-              <ArrowLeft className="w-4 h-4" />
-              {tHired('backToDashboard')}
-            </Button>
-          </Link>
-          <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate max-w-[200px] sm:max-w-none">{tHired('title')}</h1> {/* Page Title */}
-          <div className="flex items-center gap-4">
-            {/* Desktop Navigation */}
-            <div className="hidden sm:flex items-center gap-4">
-              <Link href="/profile">
-                <Button variant="ghost" className="rounded-full"> {/* Simplified className */}
-                  Profile
-                </Button>
-              </Link>
-              <ThemeToggle />
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="rounded-full" // Simplified className
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-
-            {/* Mobile Menu Button */}
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full sm:hidden"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
-
-      {/* Mobile Navigation Menu (Slider) */}
-      {isMobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 z-50 sm:hidden"
-          onClick={() => setIsMobileNavOpen(false)} // Close when clicking outside
-        >
-          <div
-            className={`fixed right-0 top-0 h-full w-3/4 bg-background shadow-lg p-4 transform transition-transform duration-300 ease-in-out backdrop-blur-md ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-              }`}
-            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
-          >
-            <div className="flex justify-end mb-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close menu</span>
-              </Button>
-            </div>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Theme</span>
-                <ThemeToggle />
-              </div>
-              <Link href="/profile">
-                <Button variant="ghost" className="w-full justify-start rounded-md px-2"> {/* Simplified className */}
-                  Profile
-                </Button>
-              </Link>
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 rounded-md px-2 text-destructive hover:text-destructive" // Simplified className
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AppNavbar user={user} showBack backHref="/dashboard/employer" backText={tHired('backToDashboard')} />
 
       <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+        <div className="mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{tHired('title')}</h1>
+        </div>
         <div className="flex gap-2 items-center w-full mb-8">
           <Input
             placeholder="Search by Job or Worker..." // Enhanced placeholder

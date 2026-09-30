@@ -172,32 +172,46 @@ export default function AdminJobsPage() {
     }
 
     const statusConfig: Record<string, { variant: "default" | "secondary" | "destructive" | "outline", className: string }> = {
-      "open": { variant: "default", className: "bg-green-500/10 text-green-600 border-green-200" },
-      "in-progress": { variant: "default", className: "bg-blue-500/10 text-blue-600 border-blue-200" },
-      "completed": { variant: "secondary", className: "bg-gray-500/10 text-gray-600 border-gray-200" },
-      "cancelled": { variant: "destructive", className: "bg-red-500/10 text-red-600 border-red-200" },
+      "open": { variant: "default", className: "bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/30" },
+      "in-progress": { variant: "default", className: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30" },
+      "completed": { variant: "secondary", className: "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/30" },
+      "closed": { variant: "secondary", className: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30" },
+      "cancelled": { variant: "destructive", className: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30" },
+      "done": { variant: "secondary", className: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" },
     }
 
-    const config = statusConfig[status] || { variant: "outline", className: "" }
+    const config = statusConfig[status] || { variant: "outline", className: "bg-muted/50 text-muted-foreground border-border" }
+
+    const label = t.has(status)
+      ? t(status)
+      : status
+      ? status.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())
+      : "Unknown"
 
     return (
       <Badge variant={config.variant} className={config.className}>
-        {t(status)}
+        {label}
       </Badge>
     )
   }
 
   const getWorkTypeBadge = (workType: string) => {
     const typeConfig: Record<string, { className: string }> = {
-      "temporary": { className: "bg-purple-500/10 text-purple-600 border-purple-200" },
-      "permanent": { className: "bg-indigo-500/10 text-indigo-600 border-indigo-200" },
+      "temporary": { className: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30" },
+      "permanent": { className: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30" },
     }
 
-    const config = typeConfig[workType] || { className: "" }
+    const config = typeConfig[workType] || { className: "border-border text-muted-foreground" }
+
+    const label = t.has(workType)
+      ? t(workType)
+      : workType
+      ? workType.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())
+      : "Standard"
 
     return (
       <Badge variant="outline" className={config.className}>
-        {t(workType)}
+        {label}
       </Badge>
     )
   }

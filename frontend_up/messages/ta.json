@@ -169,7 +169,11 @@
         "workerId": "தொழிலாளி ஐடி: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "ஆண்",
+        "female": "பெண்",
+        "other": "மற்றவை",
+        "yrs": "ஆண்டுகள்"
     },
     "Navigation": {
         "home": "முகப்பு",
@@ -768,7 +772,8 @@
                 "noReviews": "இன்னும் மதிப்புரைகள் எதுவும் இல்லை",
                 "viewProfile": "சுயவிவரத்தைப் பார்க்கவும்",
                 "noSkills": "திறன்கள் எதுவும் பட்டியலிடப்படவில்லை",
-                "errorFetch": "தொழிலாளர்களைப் பெறுவதில் தோல்வி."
+                "errorFetch": "தொழிலாளர்களைப் பெறுவதில் தோல்வி.",
+                "negotiable": "பேசித் தீர்மானிக்கலாம்"
             },
             "hiredJobsPage": {
                 "title": "அமர்த்தப்பட்ட தொழிலாளர்கள்",
@@ -893,7 +898,9 @@
         "selectJobToHire": "அமர்த்துவதற்காக வேலையைத் தேர்ந்தெடுக்கவும்.",
         "backToJobs": "வேலைகளுக்குத் திரும்பவும்",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "எதிர்பார்க்கப்படும் சம்பளம்",
+        "negotiable": "பேசித் தீர்மானிக்கலாம்"
     },
     "Messages": {
         "title": "செய்திகள்",
@@ -1531,5 +1538,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "10-ஆம் வகுப்புக்குக் கீழே",
+        "10th Pass": "10-ஆம் வகுப்பு தேர்ச்சி",
+        "12th Pass": "12-ஆம் வகுப்பு தேர்ச்சி",
+        "Diploma": "டிப்ளமோ",
+        "Graduate": "பட்டதாரி (கிராஜுவேட்)",
+        "Post Graduate": "முதுகலை பட்டதாரி",
+        "below_10th": "10-ஆம் வகுப்புக்குக் கீழே",
+        "10th_pass": "10-ஆம் வகுப்பு தேர்ச்சி",
+        "12th_pass": "12-ஆம் வகுப்பு தேர்ச்சி",
+        "diploma": "டிப்ளமோ",
+        "graduate": "பட்டதாரி (கிராஜுவேட்)",
+        "post_graduate": "முதுகலை பட்டதாரி"
+    },
+    "Languages": {
+        "Hindi": "இந்தி",
+        "English": "ஆங்கிலம்",
+        "Bengali": "வங்காளி",
+        "Marathi": "மராத்தி",
+        "Gujarati": "குஜராத்தி",
+        "Tamil": "தமிழ்",
+        "Telugu": "தெலுங்கு",
+        "Kannada": "கன்னடம்",
+        "Malayalam": "மலையாளம்",
+        "Odia": "ஒடியா",
+        "Punjabi": "பஞ்சாபி",
+        "Assamese": "அஸ்ஸாமி",
+        "Urdu": "உருது"
     }
 }

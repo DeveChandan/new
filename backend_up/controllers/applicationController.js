@@ -66,7 +66,7 @@ const getApplicationsForJob = async (req, res) => {
     }
 
     const applications = await Application.find({ job: jobId })
-      .populate('worker', 'name email mobile role isApproved availability rating profilePicture') // Populate worker details
+      .populate('worker', 'name email mobile role isApproved availability rating profilePicture experience isFresher workerType skills city state locationName') // Populate worker details
       .sort({ appliedDate: -1 });
 
     console.log('API Response: getApplicationsForJob', applications);
@@ -86,7 +86,7 @@ const getAllApplicationsForEmployer = async (req, res) => {
 
     // Find all applications for these jobs
     const applications = await Application.find({ job: { $in: jobIds } })
-      .populate('worker', 'name email mobile role isApproved availability')
+      .populate('worker', 'name email mobile role isApproved availability rating profilePicture experience isFresher workerType skills city state locationName')
       .populate('job', 'title') // Populate job title for context
       .sort({ appliedDate: -1 });
 

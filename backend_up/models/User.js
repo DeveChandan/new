@@ -120,6 +120,7 @@ const userSchema = new mongoose.Schema({
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
 userSchema.index({ mobile: 1 }, { unique: true });
 userSchema.index({ isActive: 1, accountStatus: 1 });
+userSchema.index({ role: 1, createdAt: -1 });
 
 // Pre-save hook for password hashing
 // Pre-save hook for password hashing
@@ -271,6 +272,16 @@ const workerSchema = new mongoose.Schema({
     type: String,
     trim: true
   }],
+  qualification: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  age: {
+    type: Number,
+    min: [14, 'Age must be at least 14'],
+    max: [80, 'Age cannot exceed 80']
+  },
   documents: [{
     name: {
       type: String,
@@ -462,6 +473,7 @@ const employerSchema = new mongoose.Schema({
 
 // Employer-specific indexes
 employerSchema.index({ 'companyDetails.verificationStatus': 1 });
+employerSchema.index({ subscription: 1 });
 
 const Employer = User.discriminator('employer', employerSchema);
 

@@ -68,6 +68,9 @@ const getSiteStats = async (req, res) => {
         const latestJobTitle = latestJob?.title || 'Security Guard';
         const latestApplicants = latestJob?.applicants?.length || 0;
 
+        // Cache stats for 60s (with 5-minute background stale revalidation) to prevent excessive DB counts on homepage visits
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+
         res.status(200).json({
             totalUsers: formatCount(totalUsers),
             totalWorkers: formatCount(totalWorkers),
@@ -133,7 +136,7 @@ const getSettings = async (req, res) => {
         
         // Fallback if not seeded
         if (!settingsMap.playStoreLink) {
-            settingsMap.playStoreLink = 'https://drive.google.com/file/d/1LqQiKvRKc6YZQt_AR1xNPD12g569KJgc/view?usp=sharing';
+            settingsMap.playStoreLink = 'https://play.google.com/store/apps/details?id=com.shramikseva.app';
         }
 
         res.status(200).json(settingsMap);

@@ -94,3 +94,29 @@ export const experienceRanges = [
   { key: "2to5", label: "2 - 5 Years", min: 2, max: 5 },
   { key: "above5", label: "Greater than 5 Years", min: 5.1, max: undefined },
 ];
+
+export const qualifications = [
+  'Below 10th',
+  '10th Pass',
+  '12th Pass',
+  'Diploma',
+  'Graduate',
+  'Post Graduate'
+];
+
+export const knownLanguages = [
+  'Hindi',
+  'English',
+  'Bengali',
+  'Marathi',
+  'Gujarati',
+  'Tamil',
+  'Telugu',
+  'Kannada',
+  'Malayalam',
+  'Odia',
+  'Punjabi',
+  'Assamese',
+  'Urdu'
+];
+

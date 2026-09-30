@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { ArrowLeft, Briefcase, Loader2, LogOut, CheckCircle, Menu, X, XCircle } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useTranslations } from 'next-intl'
+import AppNavbar from "@/components/AppNavbar"
 
 interface SubscriptionPlan {
   planKey: string;
@@ -32,7 +33,6 @@ export default function SubscriptionsPage() {
   const [subscribing, setSubscribing] = useState(false)
   const [error, setError] = useState("")
   const [successMessage, setSuccessMessage] = useState("")
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
 
   // No auth redirect — page is publicly viewable
 
@@ -111,99 +111,9 @@ export default function SubscriptionsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
       {/* Navigation */}
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href={user?.role === 'employer' ? '/dashboard/employer' : (user ? '/jobs' : '/')} className="flex items-center gap-2 group">
-            <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
-            <span className="text-lg sm:text-2xl font-bold bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent tracking-tight">
-              {tCommon('appName')}
-            </span>
-          </Link>
-          <div className="flex items-center gap-4">
-            {user ? (
-              <>
-                {/* Desktop Navigation for logged-in users */}
-                <div className="hidden sm:flex items-center gap-4">
-                  <Link href="/profile">
-                    <Button variant="ghost" className="text-foreground hover:bg-accent rounded-full">
-                      {tCommon('navigation.profile')}
-                    </Button>
-                  </Link>
-                  <Button
-                    onClick={handleLogout}
-                    variant="outline"
-                    className="flex items-center gap-2 bg-transparent text-foreground rounded-full"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    {tCommon('buttons.logout')}
-                  </Button>
-                </div>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="rounded-full sm:hidden"
-                  onClick={() => setIsMobileNavOpen(true)}
-                >
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </>
-            ) : (
-              <div className="flex items-center gap-1 sm:gap-3">
-                <Link href="/">
-                  <Button variant="ghost" className="gap-2 px-2 sm:px-4">
-                    <ArrowLeft className="w-4 h-4 hidden sm:block" /> Home
-                  </Button>
-                </Link>
-                <Link href="/auth/login">
-                  <Button className="bg-primary hover:bg-primary/90 text-primary-foreground rounded-full px-4 sm:px-6 text-xs sm:text-sm">
-                    Login to Subscribe
-                  </Button>
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
+      <AppNavbar user={user} />
 
-      {/* Mobile Navigation Menu (Slider) */}
-      {isMobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-white/40 z-50 sm:hidden"
-          onClick={() => setIsMobileNavOpen(false)} // Close when clicking outside
-        >
-          <div
-            className={`fixed left-0 top-0 h-full w-3/4 bg-background/88 shadow-lg p-4 transform transition-transform duration-300 ease-in-out backdrop-blur-md ${isMobileNavOpen ? "translate-x-0" : "-translate-x-full"
-              }`}
-            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
-          >
-            <div className="flex justify-end mb-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close menu</span>
-              </Button>
-            </div>
-            <div className="space-y-2">
-              <Link href="/profile">
-                <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-md">
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 text-foreground hover:bg-primary/10 rounded-md"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}

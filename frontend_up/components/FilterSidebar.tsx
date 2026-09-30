@@ -157,7 +157,7 @@ interface FilterSidebarProps {
   };
 
   return (
-    <Card className="p-6 bg-card/80 border-border/50 backdrop-blur-lg relative">
+    <Card className="p-6 bg-card border border-border/80 dark:border-border shadow-md dark:shadow-xl dark:shadow-black/20 rounded-2xl relative max-h-[calc(100vh-7.5rem)] overflow-y-auto custom-scrollbar">
        
       <h3 className="text-lg font-semibold text-foreground mb-4">{t('title')}</h3>
       {isMobileOpen && (

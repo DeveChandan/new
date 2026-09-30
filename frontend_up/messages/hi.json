@@ -60,7 +60,11 @@
             "dashboard": "डैशबोर्ड",
             "jobs": "नौकरियां",
             "hireTalent": "प्रतिभा खोजें",
-            "postJob": "नौकरी पोस्ट करें"
+            "postJob": "नौकरी पोस्ट करें",
+            "messages": "संदेश",
+            "subscriptions": "सदस्यता",
+            "settings": "सेटिंग्स",
+            "notifications": "सूचनाएं"
         },
         "labels": {
             "name": "नाम",
@@ -185,7 +189,11 @@
         },
         "employees": "कर्मचारी संख्या",
         "founded_year": "स्थापना वर्ष",
-        "workRate": "कार्य दर"
+        "workRate": "कार्य दर",
+        "male": "पुरुष",
+        "female": "महिला",
+        "other": "अन्य",
+        "yrs": "वर्ष"
     },
     "Navigation": {
         "home": "होम",
@@ -854,7 +862,8 @@
                 "selectJobPlaceholder": "नौकरी चुनें...",
                 "clearSelection": "चयन साफ़ करें",
                 "recommendationMode": "अनुशंसा मोड सक्रिय",
-                "recommendationDescription": "इस नौकरी की आवश्यकताओं के आधार पर व्यक्तिगत श्रमिक अनुशंसाएँ दिखाई जा रही हैं।"
+                "recommendationDescription": "इस नौकरी की आवश्यकताओं के आधार पर व्यक्तिगत श्रमिक अनुशंसाएँ दिखाई जा रही हैं।",
+                "negotiable": "परक्राम्य"
             },
             "hiredJobsPage": {
                 "title": "भर्ती किए गए श्रमिक",
@@ -989,7 +998,9 @@
         "password_too_short": "पासवर्ड कम से कम 6 वर्णों का होना चाहिए",
         "passwords_do_not_match": "पासवर्ड मेल नहीं खाते",
         "failed_to_update_password": "पासवर्ड अपडेट करने में विफल",
-        "save_changes_btn": "बदलें सहेजें"
+        "save_changes_btn": "बदलें सहेजें",
+        "expectedSalary": "अपेक्षित वेतन",
+        "negotiable": "परक्राम्य"
     },
     "Messages": {
         "title": "संदेश",
@@ -1197,6 +1208,8 @@
             "inProgress": "प्रगति पर",
             "in-progress": "प्रगति पर",
             "completed": "पूरा हुआ",
+            "closed": "बंद",
+            "done": "पूर्ण",
             "cancelled": "रद्द",
             "workType": "कार्य प्रकार",
             "allTypes": "सभी प्रकार",
@@ -1734,5 +1747,34 @@
         "keywords": "जॉब मार्केटप्लेस, कुशल श्रमिक, रोजगार, भर्ती, अस्थायी नौकरियां, स्थायी नौकरियां, ब्लू कॉलर नौकरियां, श्रमिक, सेवा",
         "ogTitle": "श्रमिक सेवा - जॉब मार्केटप्लेस",
         "ogDescription": "कुशल श्रमिकों को रोजगार के अवसरों से जोड़ें"
+    },
+    "Qualifications": {
+        "Below 10th": "10वीं से कम",
+        "10th Pass": "10वीं पास",
+        "12th Pass": "12वीं पास",
+        "Diploma": "डिप्लोमा",
+        "Graduate": "स्नातक (ग्रेजुएट)",
+        "Post Graduate": "स्नातकोत्तर (पोस्ट ग्रेजुएट)",
+        "below_10th": "10वीं से कम",
+        "10th_pass": "10वीं पास",
+        "12th_pass": "12वीं पास",
+        "diploma": "डिप्लोमा",
+        "graduate": "स्नातक (ग्रेजुएट)",
+        "post_graduate": "स्नातकोत्तर (पोस्ट ग्रेजुएट)"
+    },
+    "Languages": {
+        "Hindi": "हिंदी",
+        "English": "अंग्रेज़ी",
+        "Bengali": "बंगाली",
+        "Marathi": "मराठी",
+        "Gujarati": "गुजराती",
+        "Tamil": "तमिल",
+        "Telugu": "तेलुगु",
+        "Kannada": "कन्नड़",
+        "Malayalam": "मलयालम",
+        "Odia": "उड़िया",
+        "Punjabi": "पंजाबी",
+        "Assamese": "असमिया",
+        "Urdu": "उर्दू"
     }
 }

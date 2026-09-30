@@ -13,6 +13,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Link } from "@/navigation"
 import { useTranslations } from 'next-intl'
+import AppNavbar from "@/components/AppNavbar"
 
 export default function EmployerAnalyticsPage() {
   const t = useTranslations('Dashboard.employer')
@@ -23,7 +24,6 @@ export default function EmployerAnalyticsPage() {
   const [analyticsData, setAnalyticsData] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
 
   const fetchAnalyticsData = async () => {
     try {
@@ -67,89 +67,12 @@ export default function EmployerAnalyticsPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href="/dashboard/employer" passHref>
-            <Button variant="ghost" className="flex items-center text-foreground hover:text-white transition w-fit">
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline sm:ml-2">{tAnalytics('backToDashboard')}</span>
-            </Button>
-          </Link>
-          <h1 className="text-xl sm:text-2xl font-bold text-foreground">{tAnalytics('title')}</h1>
-          <div className="flex items-center gap-4">
-            {/* Desktop Navigation */}
-            <div className="hidden sm:flex items-center gap-4">
-              <Link href="/profile">
-                <Button variant="ghost" className="text-foreground hover:bg-accent rounded-full">
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-              <ThemeToggle />
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="flex items-center gap-2 bg-transparent text-foreground rounded-full"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-
-            {/* Mobile Menu Button */}
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full sm:hidden"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
-
-      {/* Mobile Navigation Menu (Slider) */}
-      {isMobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-white/40 z-50 sm:hidden"
-          onClick={() => setIsMobileNavOpen(false)} // Close when clicking outside
-        >
-          <div
-            className={`fixed right-0 top-0 h-full w-3/4 bg-background/40 shadow-lg p-4 transform transition-transform duration-300 ease-in-out backdrop-blur-md ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-              }`}
-            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
-          >
-            <div className="flex justify-end mb-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close menu</span>
-              </Button>
-            </div>
-            <div className="space-y-2">
-              <Link href="/profile">
-                <Button variant="ghost" className="w-full justify-start text-foreground hover:bg-primary/10 rounded-md">
-                  {tCommon('navigation.profile')}
-                </Button>
-              </Link>
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 text-foreground hover:bg-primary/10 rounded-md"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AppNavbar user={user} showBack backHref="/dashboard/employer" backText={tAnalytics('backToDashboard')} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{tAnalytics('title')}</h1>
+        </div>
         {error && (
           <div className="mb-6 p-4 rounded-lg bg-destructive/20 border border-destructive/50 text-sm text-destructive">
             {error}

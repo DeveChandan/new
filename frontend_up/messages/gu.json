@@ -169,7 +169,11 @@
         "workerId": "કામદાર ID: {id}",
         "na": "N/A",
         "showing": "Showing",
-        "closePreview": "Close Preview"
+        "closePreview": "Close Preview",
+        "male": "પુરુષ",
+        "female": "સ્ત્રી",
+        "other": "અન્ય",
+        "yrs": "વર્ષ"
     },
     "Navigation": {
         "home": "હોમ",
@@ -768,7 +772,8 @@
                 "noReviews": "હજી સુધી કોઈ સમીક્ષાઓ નથી",
                 "viewProfile": "પ્રોફાઇલ જુઓ",
                 "noSkills": "કોઈ કુશળતા સૂચિબદ્ધ નથી",
-                "errorFetch": "કામદારો લાવવામાં નિષ્ફળ."
+                "errorFetch": "કામદારો લાવવામાં નિષ્ફળ.",
+                "negotiable": "વાટાઘાટો યોગ્ય"
             },
             "hiredJobsPage": {
                 "title": "નોકરી પર રાખેલા કામદારો",
@@ -893,7 +898,9 @@
         "selectJobToHire": "કૃપા કરીને નોકરી માટે નોકરી પસંદ કરો.",
         "backToJobs": "નોકરીઓ પર પાછા",
         "selectSkills": "Select Skills",
-        "noWorkerTypeSelected": "No worker type selected"
+        "noWorkerTypeSelected": "No worker type selected",
+        "expectedSalary": "અપેક્ષિત પગાર",
+        "negotiable": "વાટાઘાટો યોગ્ય"
     },
     "Messages": {
         "title": "સંદેશાઓ",
@@ -1531,5 +1538,34 @@
         "dashboard": "Dashboard",
         "searchJobs": "Search Jobs",
         "postJob": "Post a Job"
+    },
+    "Qualifications": {
+        "Below 10th": "10મું પાસથી નીચે",
+        "10th Pass": "10મું પાસ",
+        "12th Pass": "12મું પાસ",
+        "Diploma": "ડિપ્લોમા",
+        "Graduate": "સ્નાતક (ગ્રેજ્યુએટ)",
+        "Post Graduate": "અનુસ્નાતક",
+        "below_10th": "10મું પાસથી નીચે",
+        "10th_pass": "10મું પાસ",
+        "12th_pass": "12મું પાસ",
+        "diploma": "ડિપ્લોમા",
+        "graduate": "સ્નાતક (ગ્રેજ્યુએટ)",
+        "post_graduate": "અનુસ્નાતક"
+    },
+    "Languages": {
+        "Hindi": "હિન્દી",
+        "English": "અંગ્રેજી",
+        "Bengali": "બંગાળી",
+        "Marathi": "મરાઠી",
+        "Gujarati": "ગુજરાતી",
+        "Tamil": "તમિલ",
+        "Telugu": "તેલુગુ",
+        "Kannada": "કન્નડ",
+        "Malayalam": "મલયાલમ",
+        "Odia": "ઓડિયા",
+        "Punjabi": "પંજાબી",
+        "Assamese": "આસામી",
+        "Urdu": "ઉર્દૂ"
     }
 }

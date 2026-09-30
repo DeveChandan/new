@@ -43,6 +43,7 @@ export function clearAuthToken() {
   if (typeof window !== "undefined") {
     localStorage.removeItem("auth_token")
     localStorage.removeItem("user")
+    window.dispatchEvent(new Event("auth-changed"))
   }
 }
 
@@ -52,6 +53,7 @@ export function setUser(user: AuthUser) {
     if (user?.token && user.token !== "null" && user.token !== "undefined") {
       localStorage.setItem("auth_token", user.token)
     }
+    window.dispatchEvent(new Event("auth-changed"))
   }
 }
 

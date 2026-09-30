@@ -17,15 +17,18 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { apiClient, getDocumentUrl, openDocumentSafely } from "@/lib/api"
 import { useAuth } from "@/hooks/use-auth"
 import { clearAuthToken } from "@/lib/auth"
-import { ThemeToggle } from "@/components/theme-toggle"
-import { Briefcase, Star, Loader2, LogOut, ArrowLeft, Menu, X, CheckCircle, Copy, Check, Lock, MessageCircle, Phone, FileText } from "lucide-react"
+import AppNavbar from "@/components/AppNavbar"
+import { Briefcase, Star, Loader2, LogOut, ArrowLeft, Menu, X, CheckCircle, Copy, Check, Lock, MessageCircle, Phone, FileText, GraduationCap, Languages, User as UserIcon, IndianRupee, MapPin, Navigation, ExternalLink } from "lucide-react"
 import { useTranslations } from 'next-intl'
 import { SubscriptionModal } from "@/components/SubscriptionModal"
 import { useSubscription } from "@/contexts/SubscriptionContext"
+import { calculateDistance, formatDistance } from "@/lib/utils"
 
 export default function PublicProfilePage() {
   const t = useTranslations('Profile')
   const tCommon = useTranslations('Common')
+  const tQual = useTranslations('Qualifications')
+  const tLang = useTranslations('Languages')
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
@@ -34,7 +37,6 @@ export default function PublicProfilePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [profile, setProfile] = useState<any>(null)
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
   const [employerJobs, setEmployerJobs] = useState<any[]>([])
   const [isHireDialogOpen, setIsHireDialogOpen] = useState(false)
   const [selectedJob, setSelectedJob] = useState<string>("")
@@ -54,42 +56,78 @@ export default function PublicProfilePage() {
   const [unlockLoading, setUnlockLoading] = useState(false)
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false)
   const [unlockStats, setUnlockStats] = useState<any>(null)
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null)
 
   const userId = params.id as string
 
+  // Request browser location permission for distance calculation
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth/login")
-      return
-    }
-
-    // Extract context from URL parameters
-    const jobIdParam = searchParams.get('jobId')
-    const contextParam = searchParams.get('context')
-
-    if (jobIdParam && contextParam === 'applicant') {
-      setContextJobId(jobIdParam)
-      setViewContext('applicant')
-    }
-
-    const fetchProfile = async () => {
+    if (typeof window !== "undefined" && "geolocation" in navigator) {
+      let cachedCoords: { lat: number; lng: number } | null = null;
       try {
-        setLoading(true)
-        const data = await apiClient.getPublicUserProfile(userId as string) as any
-        setProfile(data)
+        const saved = sessionStorage.getItem("employer_coords");
+        if (saved) cachedCoords = JSON.parse(saved);
+      } catch (e) {}
 
-        // If employer viewing worker profile, trigger unlock
-        if (user?.role === 'employer' && data.role === 'worker') {
-          await handleUnlockProfile()
-        }
-      } catch (err: any) {
-        setError(err.message)
-      } finally {
-        setLoading(false)
+      if (cachedCoords) {
+        setUserCoords(cachedCoords);
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const coords = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          };
+          setUserCoords(coords);
+          try {
+            sessionStorage.setItem("employer_coords", JSON.stringify(coords));
+          } catch (e) {}
+        },
+        (err) => {
+          console.log("Geolocation error or denied:", err.message);
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+      );
+    }
+  }, []);
+
+  const getDistanceText = () => {
+    if (profile?.distance !== undefined && profile?.distance !== null) {
+      return formatDistance(Number(profile.distance));
+    }
+    const coords = userCoords || ((user as any)?.location?.coordinates?.length === 2 && ((user as any).location.coordinates[0] !== 0 || (user as any).location.coordinates[1] !== 0) ? { lat: (user as any).location.coordinates[1], lng: (user as any).location.coordinates[0] } : null);
+    if (coords && profile?.location?.coordinates && profile.location.coordinates.length === 2) {
+      const wLon = profile.location.coordinates[0];
+      const wLat = profile.location.coordinates[1];
+      if (wLat && wLon && (wLat !== 0 || wLon !== 0)) {
+        const d = calculateDistance(coords.lat, coords.lng, wLat, wLon);
+        return formatDistance(d);
       }
     }
+    return null;
+  };
 
-    const handleUnlockProfile = async () => {
+  const formatExpectedSalary = (salary?: any, hourlyRate?: number) => {
+    if (salary && (Number(salary.min) > 0 || Number(salary.max) > 0)) {
+      const periodLabel = salary.period === 'daily' ? '/day' : salary.period === 'hourly' ? '/hr' : '/month'
+      const minVal = Number(salary.min) || 0
+      const maxVal = Number(salary.max) || 0
+      if (minVal > 0 && maxVal > 0) {
+        return `₹${minVal.toLocaleString('en-IN')} – ₹${maxVal.toLocaleString('en-IN')} ${periodLabel}`
+      } else if (minVal > 0) {
+        return `₹${minVal.toLocaleString('en-IN')} ${periodLabel}`
+      } else if (maxVal > 0) {
+        return `Up to ₹${maxVal.toLocaleString('en-IN')} ${periodLabel}`
+      }
+    }
+    if (hourlyRate && Number(hourlyRate) > 0) {
+      return `₹${Number(hourlyRate).toLocaleString('en-IN')}/hr`
+    }
+    return t.has('negotiable') ? t('negotiable') : 'Negotiable'
+  }
+
+const handleUnlockProfile = async () => {
       try {
         setUnlockLoading(true)
         const unlockData = await apiClient.unlockWorkerProfile(userId) as any
@@ -117,6 +155,46 @@ export default function PublicProfilePage() {
       } finally {
         setUnlockLoading(false)
       }
+    }
+
+    const fetchProfile = async (coords?: { lat: number; lng: number }) => {
+    try {
+      setLoading(true)
+      const activeCoords = coords || userCoords || ((user as any)?.location?.coordinates?.length === 2 && ((user as any).location.coordinates[0] !== 0 || (user as any).location.coordinates[1] !== 0) ? { lat: (user as any).location.coordinates[1], lng: (user as any).location.coordinates[0] } : undefined);
+      const queryParams = activeCoords ? { lat: activeCoords.lat, lng: activeCoords.lng } : undefined;
+      const data = await apiClient.getPublicUserProfile(userId as string, queryParams) as any
+      setProfile(data)
+
+      // If employer viewing worker profile, trigger unlock
+      if (user?.role === 'employer' && data.role === 'worker') {
+        await handleUnlockProfile()
+      }
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (userCoords && userId && profile && profile.distance === undefined) {
+      fetchProfile(userCoords);
+    }
+  }, [userCoords]);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/auth/login")
+      return
+    }
+
+    // Extract context from URL parameters
+    const jobIdParam = searchParams.get('jobId')
+    const contextParam = searchParams.get('context')
+
+    if (jobIdParam && contextParam === 'applicant') {
+      setContextJobId(jobIdParam)
+      setViewContext('applicant')
     }
 
     const fetchContextJob = async () => {
@@ -267,108 +345,206 @@ export default function PublicProfilePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background to-accent/10">
-      {/* Navigation */}
-      <nav className="border-b border-border/50 sticky top-0 bg-background/80 backdrop-blur-md z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
-          <Link href={user?.role === 'employer' ? '/dashboard/employer' : '/dashboard/worker'} className="text-xl font-bold text-foreground flex items-center gap-2">
-            <img src="/logo.png" alt="Shramik Seva" className="w-8 h-8 object-contain drop-shadow-sm mr-2" />
-            {tCommon('appName')}
-          </Link>
-          <div className="flex items-center gap-4">
-            {/* Desktop Navigation */}
-            <div className="hidden sm:flex items-center gap-4">
-              <Button
-                onClick={handleLogout}
-                variant="outline"
-                className="flex items-center gap-2 bg-transparent text-foreground rounded-full"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
+      <AppNavbar user={user} />
 
-            {/* Mobile Menu Button */}
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full sm:hidden"
-              onClick={() => setIsMobileNavOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation menu</span>
-            </Button>
-          </div>
-        </div>
-      </nav>
-
-      {/* Mobile Navigation Menu (Slider) */}
-      {isMobileNavOpen && (
-        <div
-          className="fixed inset-0 bg-white/40 z-50 sm:hidden"
-          onClick={() => setIsMobileNavOpen(false)} // Close when clicking outside
-        >
-          <div
-            className={`fixed right-0 top-0 h-full w-3/4 bg-background/40 shadow-lg p-4 transform transition-transform duration-300 ease-in-out backdrop-blur-md ${isMobileNavOpen ? "translate-x-0" : "translate-x-full"
-              }`}
-            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
-          >
-            <div className="flex justify-end mb-4">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsMobileNavOpen(false)}
-              >
-                <X className="h-5 w-5" />
-                <span className="sr-only">Close menu</span>
-              </Button>
-            </div>
-            <div className="space-y-2">
-              <Button
-                onClick={handleLogout}
-                variant="ghost"
-                className="w-full justify-start flex items-center gap-2 text-foreground hover:bg-primary/10 rounded-md"
-              >
-                <LogOut className="w-4 h-4" />
-                {tCommon('buttons.logout')}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="mb-8">
-          <Button variant="ghost" onClick={() => router.back()} className="mb-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <div className="mb-6">
+          <Button variant="ghost" onClick={() => router.back()} className="mb-3 rounded-full hover:bg-primary ">
             <ArrowLeft className="w-4 h-4 mr-2" />
             {tCommon('buttons.back')}
           </Button>
-          <h1 className="text-4xl font-bold text-foreground mb-2">{t('userProfileTitle', { name: profile.name })}</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold text-foreground">{t('userProfileTitle', { name: profile.name })}</h1>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8">
-          <div className="md:col-span-2">
-            <Card className="p-8 bg-card/80 border-border/50 backdrop-blur-lg mb-6">
-              <div className="flex items-center gap-6 mb-8">
-                <div className="relative w-24 h-24 rounded-full overflow-hidden border-2 border-primary/50">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-8 space-y-6">
+            <Card className="p-6 sm:p-8 bg-card/90 border-border/60 backdrop-blur-xl rounded-3xl shadow-xl shadow-primary/5">
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 mb-8">
+                <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden border-2 border-primary/40 shadow-lg bg-muted flex items-center justify-center shrink-0 aspect-square">
                   <img
                     src={profile.profilePicture || "/placeholder-user.jpg"}
-                    alt="Profile"
-                    className="w-full h-full object-cover"
+                    alt={profile.name || "Profile"}
+                    className="w-full h-full object-cover aspect-square block"
                   />
                 </div>
-                <div>
-                  <h2 className="text-3xl font-bold text-foreground mb-2 flex items-center gap-2">
-                    {profile.name}
+                <div className="min-w-0 flex-1 text-center sm:text-left">
+                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-2 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span className="break-words">{profile.name}</span>
                     {profile.isVerified && (
-                      <CheckCircle className="w-6 h-6 text-green-500" />
+                      <CheckCircle className="w-6 h-6 text-green-500 shrink-0" />
                     )}
                   </h2>
-                  <p className="text-muted-foreground">{profile.locationName || profile.location?.address || (typeof profile.location === 'string' ? profile.location : null) || t('locationNotSpecified')}</p>
+                  <p className="text-muted-foreground text-sm sm:text-base break-words leading-relaxed flex items-center flex-wrap gap-2">
+                    <MapPin className="w-4 h-4 text-primary shrink-0" />
+                    <span className="font-semibold text-foreground">
+                      {profile.city?.trim() || profile.locationName?.split(',')[0]?.trim() || (typeof profile.location === 'string' ? profile.location.split(',')[0]?.trim() : null) || t('locationNotSpecified')}
+                    </span>
+                    {getDistanceText() && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                        <Navigation className="w-3 h-3" />
+                        {getDistanceText()}
+                      </span>
+                    )}
+                  </p>
+                  {profile.role === "worker" && (
+                    <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-3">
+                      {Array.isArray(profile.workerType) && profile.workerType.length > 0 ? (
+                        profile.workerType.map((type: string, index: number) => (
+                          <span
+                            key={index}
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20"
+                          >
+                            <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                            {type}
+                          </span>
+                        ))
+                      ) : typeof profile.workerType === 'string' && profile.workerType ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+                          <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                          {profile.workerType}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               </div>
 
               {profile.role === "worker" && (
-                <div className="space-y-4">
+                <div className="space-y-6">
+                  {/* Candidate Quick Stats / Overview */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 rounded-2xl bg-muted/30 border border-border/60">
+                    <div>
+                      <p className="text-xs text-muted-foreground font-medium mb-1">{t('qualification') || 'Education'}</p>
+                      <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                        <GraduationCap className="w-4 h-4 text-primary shrink-0" />
+                        <span className="break-words">
+                          {profile.qualification ? (tQual.has(profile.qualification) ? tQual(profile.qualification) : profile.qualification) : (t('notSpecified') || 'Not Specified')}
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground font-medium mb-1">Age & Gender</p>
+                      <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                        <UserIcon className="w-4 h-4 text-primary shrink-0" />
+                        <span className="break-words">
+                          {[
+                            profile.age ? `${profile.age} ${tCommon.has('yrs') ? tCommon('yrs') : 'yrs'}` : null,
+                            profile.gender ? (tCommon.has(profile.gender.toLowerCase()) ? tCommon(profile.gender.toLowerCase()) : (profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1))) : null
+                          ].filter(Boolean).join(' • ') || (t('notSpecified') || 'Not Specified')}
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground font-medium mb-1">Experience</p>
+                      <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                        <Briefcase className="w-4 h-4 text-primary shrink-0" />
+                        <span className="break-words">
+                          {profile.isFresher ? (tCommon('fresher') || "Fresher") : (profile.experience ? `${profile.experience} yrs` : t('notSpecified'))}
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground font-medium mb-1">{t('expectedSalary') || 'Expected Salary'}</p>
+                      <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <IndianRupee className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="break-words">{formatExpectedSalary(profile.expectedSalary, profile.hourlyRate)}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Full Location & Address Card */}
+                  <div className="p-6 rounded-2xl bg-muted/30 border border-border/50">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                        <MapPin className="w-5 h-5 text-primary" />
+                        Location & Address
+                      </h3>
+                      {getDistanceText() && (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                          <Navigation className="w-3.5 h-3.5" />
+                          {getDistanceText()} from your location
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-foreground/90 font-medium text-base mb-3 leading-relaxed">
+                      {profile.locationName || profile.location?.address || (typeof profile.location === 'string' ? profile.location : null) || [profile.city, profile.state, profile.pincode].filter(Boolean).join(', ') || t('locationNotSpecified')}
+                    </p>
+
+                    {(profile.city || profile.state || profile.pincode) && (
+                      <div className="flex flex-wrap gap-2 pt-3 border-t border-border/40">
+                        {profile.city && (
+                          <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-background border border-border/60 text-foreground">
+                            <span className="text-muted-foreground">City:</span> <strong>{profile.city}</strong>
+                          </span>
+                        )}
+                        {profile.state && (
+                          <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-background border border-border/60 text-foreground">
+                            <span className="text-muted-foreground">State:</span> <strong>{profile.state}</strong>
+                          </span>
+                        )}
+                        {profile.pincode && (
+                          <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-background border border-border/60 text-foreground">
+                            <span className="text-muted-foreground">Pincode:</span> <strong>{profile.pincode}</strong>
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mt-4">
+                      <a
+                        href={
+                          profile.location?.coordinates && profile.location.coordinates.length === 2 && (profile.location.coordinates[1] !== 0 || profile.location.coordinates[0] !== 0)
+                            ? `https://www.google.com/maps/search/?api=1&query=${profile.location.coordinates[1]},${profile.location.coordinates[0]}`
+                            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(profile.locationName || profile.city || '')}`
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <MapPin className="w-3.5 h-3.5" />
+                        View on Google Maps
+                        <ExternalLink className="w-3 h-3 ml-0.5" />
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Languages Known Section */}
+                  {profile.languages && profile.languages.length > 0 && (
+                    <div>
+                      <h3 className="text-lg font-semibold text-foreground mb-3 flex items-center gap-2">
+                        <Languages className="w-5 h-5 text-primary" />
+                        Languages Known
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {profile.languages.map((lang: string, idx: number) => (
+                          <div
+                            key={idx}
+                            className="px-3 py-1.5 bg-muted border border-border/60 text-foreground rounded-full text-sm font-medium"
+                          >
+                            {lang}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {profile.languages && profile.languages.length > 0 && (
+                    <div className="p-6 rounded-2xl bg-muted/30 border border-border/50">
+                      <h3 className="text-lg font-bold text-foreground mb-3 flex items-center gap-2">
+                        <Languages className="w-4 h-4 text-primary" />
+                        {t('languages') || 'Languages Known'}
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {profile.languages.map((lang: string, idx: number) => (
+                          <span
+                            key={idx}
+                            className="px-3.5 py-1.5 bg-primary/10 border border-primary/20 text-primary font-medium rounded-xl text-xs sm:text-sm"
+                          >
+                            {tLang.has(lang) ? tLang(lang) : lang}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {profile.bio && (
                     <div className="p-6 rounded-2xl bg-muted/30 border border-border/50">
                       <h3 className="text-lg font-bold text-foreground mb-3 flex items-center gap-2">
@@ -408,8 +584,18 @@ export default function PublicProfilePage() {
                     </p>
                   </div>
                   <div>
-                    <h3 className="text-xl font-semibold text-foreground mb-4">{t('hourlyRate')}</h3>
-                    <p className="text-muted-foreground">{t('hourlyRateValue', { rate: profile.hourlyRate })}</p>
+                    <h3 className="text-xl font-semibold text-foreground mb-4">{t('expectedSalary') || 'Expected Salary'}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-base font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 rounded-xl">
+                        <IndianRupee className="w-4 h-4" />
+                        {formatExpectedSalary(profile.expectedSalary, profile.hourlyRate)}
+                      </span>
+                      {profile.hourlyRate > 0 && profile.expectedSalary && (Number(profile.expectedSalary.min) > 0 || Number(profile.expectedSalary.max) > 0) && (
+                        <span className="text-sm text-muted-foreground">
+                          (Hourly: ₹{profile.hourlyRate}/hr)
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <h3 className="text-xl font-semibold text-foreground mb-4">{t('availability')}</h3>
@@ -466,8 +652,8 @@ export default function PublicProfilePage() {
             </Card>
           </div>
 
-          <div className="space-y-6">
-            <Card className="p-6 bg-card/80 border-border/50 backdrop-blur-lg">
+          <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
+            <Card className="p-6 bg-card/90 border-border/60 backdrop-blur-xl rounded-3xl shadow-xl shadow-primary/5">
               <h3 className="text-lg font-semibold text-foreground mb-4">{t('rating')}</h3>
               <div className="flex items-center gap-3">
                 <div className="text-4xl font-bold text-primary">{profile.rating || "N/A"}</div>
@@ -485,7 +671,7 @@ export default function PublicProfilePage() {
 
             {/* Unlock Stats - Only show for employers viewing workers */}
             {user.role === 'employer' && profile.role === 'worker' && unlockStats && (
-              <Card className="p-6 bg-card/80 border-border/50 backdrop-blur-lg">
+              <Card className="p-6 bg-card/90 border-border/60 backdrop-blur-xl rounded-3xl shadow-xl shadow-primary/5">
                 <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                   <Lock className="w-5 h-5" />
                   Database Access
@@ -517,7 +703,7 @@ export default function PublicProfilePage() {
 
             {/* Previous Hires Section - Only for workers */}
             {profile.role === "worker" && completedJobs.length > 0 && (
-              <Card className="p-6 bg-card/80 border-border/50 backdrop-blur-lg">
+              <Card className="p-6 bg-card/90 border-border/60 backdrop-blur-xl rounded-3xl shadow-xl shadow-primary/5">
                 <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                   <Briefcase className="w-5 h-5" />
                   Previous Hires ({completedJobs.length})
@@ -658,7 +844,7 @@ export default function PublicProfilePage() {
               </Card>
             )}
 
-            <Card className="p-6 bg-card/80 border-border/50 backdrop-blur-lg">
+            <Card className="p-6 bg-card/90 border-border/60 backdrop-blur-xl rounded-3xl shadow-xl shadow-primary/5">
               <h3 className="text-lg font-semibold text-foreground mb-4">{t('actions')}</h3>
               {user.role === 'employer' && (
                 <div className="space-y-3">

@@ -2,9 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Link } from "@/navigation"
-import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
 import { apiClient } from "@/lib/api"
 import { formatDistanceToNow } from "date-fns"
 import {
@@ -103,33 +101,32 @@ export function NotificationDropdown({ onClose, onUpdate }: NotificationDropdown
     }
 
     return (
-        <div className="w-full">
-            <div className="flex items-center justify-between p-4 border-b">
-                <h3 className="font-semibold text-lg">Notifications</h3>
+        <div className="w-full bg-card text-card-foreground">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border/80">
+                <h3 className="font-semibold text-sm">Notifications</h3>
                 {notifications.some(n => !n.isRead) && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
+                    <button
+                        type="button"
                         onClick={handleMarkAllAsRead}
-                        className="text-xs"
+                        className="text-xs font-medium text-primary hover:text-primary/80 transition-colors cursor-pointer"
                     >
                         Mark all as read
-                    </Button>
+                    </button>
                 )}
             </div>
 
-            <ScrollArea className="h-[400px]">
+            <ScrollArea className="h-[360px]">
                 {loading ? (
                     <div className="flex items-center justify-center h-40">
                         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                     </div>
                 ) : notifications.length === 0 ? (
                     <div className="flex flex-col items-center justify-center h-40 text-center p-4">
-                        <Bell className="h-12 w-12 text-muted-foreground mb-2" />
-                        <p className="text-sm text-muted-foreground">No notifications yet</p>
+                        <Bell className="h-10 w-10 text-muted-foreground/40 mb-2" />
+                        <p className="text-xs text-muted-foreground">No notifications yet</p>
                     </div>
                 ) : (
-                    <div className="divide-y">
+                    <div className="divide-y divide-border/60">
                         {notifications.map((notification) => {
                             const Icon = getNotificationIcon(notification.type)
                             const iconColor = getNotificationColor(notification.type)
@@ -142,26 +139,27 @@ export function NotificationDropdown({ onClose, onUpdate }: NotificationDropdown
                                     className="block"
                                 >
                                     <div
-                                        className={`p-4 hover:bg-muted/50 transition-colors ${!notification.isRead ? "bg-primary/5" : ""
-                                            }`}
+                                        className={`p-3.5 hover:bg-accent/50 transition-colors ${
+                                            !notification.isRead ? "bg-primary/[0.06] dark:bg-primary/[0.12]" : ""
+                                        }`}
                                     >
                                         <div className="flex gap-3">
-                                            <div className={`mt-1 ${iconColor}`}>
-                                                <Icon className="h-5 w-5" />
+                                            <div className={`mt-0.5 ${iconColor}`}>
+                                                <Icon className="h-4 w-4" />
                                             </div>
                                             <div className="flex-1 space-y-1">
                                                 <div className="flex items-start justify-between gap-2">
-                                                    <p className={`text-sm font-medium ${!notification.isRead ? "font-semibold" : ""}`}>
+                                                    <p className={`text-xs font-medium text-foreground ${!notification.isRead ? "font-semibold" : ""}`}>
                                                         {notification.title}
                                                     </p>
                                                     {!notification.isRead && (
                                                         <div className="h-2 w-2 rounded-full bg-primary flex-shrink-0 mt-1" />
                                                     )}
                                                 </div>
-                                                <p className="text-xs text-muted-foreground line-clamp-2">
+                                                <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
                                                     {notification.message}
                                                 </p>
-                                                <p className="text-xs text-muted-foreground">
+                                                <p className="text-[10px] text-muted-foreground/80">
                                                     {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
                                                 </p>
                                             </div>
@@ -174,13 +172,14 @@ export function NotificationDropdown({ onClose, onUpdate }: NotificationDropdown
                 )}
             </ScrollArea>
 
-            <Separator />
-
-            <div className="p-2">
-                <Link href="/notifications" onClick={onClose}>
-                    <Button variant="ghost" className="w-full justify-center text-sm">
+            <div className="p-2 border-t border-border/80 bg-muted/20">
+                <Link href="/notifications" onClick={onClose} className="block">
+                    <button
+                        type="button"
+                        className="w-full py-2 text-center text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-accent/80 rounded-xl transition-colors cursor-pointer"
+                    >
                         View all notifications
-                    </Button>
+                    </button>
                 </Link>
             </div>
         </div>
