@@ -3,7 +3,13 @@ const mongoose = require('mongoose');
 const otpSchema = new mongoose.Schema({
   mobile: {
     type: String,
-    required: true,
+    required: false,
+  },
+  email: {
+    type: String,
+    required: false,
+    lowercase: true,
+    trim: true,
   },
   otp: {
     type: String,
@@ -18,6 +24,11 @@ const otpSchema = new mongoose.Schema({
     type: String,
     enum: ['registration', 'change_mobile', 'login', 'forgot_password'],
     default: 'registration',
+  },
+  channel: {
+    type: String,
+    enum: ['sms', 'email'],
+    default: 'sms',
   },
   registrationData: { // To store data during registration
     type: Object,

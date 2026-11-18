@@ -406,7 +406,7 @@ const activateWorklogAddon = async (employerId) => {
         userRole: 'employer',
         type: 'subscription_updated',
         title: 'Worklog Access Activated',
-        message: `Your Worklog Access addon has been successfully activated for 1 year.`,
+        message: `Your Worklog Access addon has been successfully activated for ${addonConfig?.duration || 30} days.`,
         relatedId: subscription._id,
         relatedModel: 'Subscription',
         actionUrl: '/dashboard/employer'

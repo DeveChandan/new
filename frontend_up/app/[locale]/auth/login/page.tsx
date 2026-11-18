@@ -14,6 +14,7 @@ import { useAuth } from "@/hooks/use-auth"
 import { ArrowRight, Loader2, Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
 import { useTranslations } from 'next-intl'
+import { ForgotPasswordModal } from "@/components/auth/ForgotPasswordModal"
 
 export default function LoginPage() {
   const t = useTranslations('Auth.login')
@@ -30,6 +31,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [countdown, setCountdown] = useState(0)
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false)
 
   const { user, isLoading } = useAuth()
 
@@ -305,9 +307,18 @@ export default function LoginPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="password" className="text-foreground">
-                  {t('password')}
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password" className="text-foreground">
+                    {t('password')}
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={() => setIsForgotModalOpen(true)}
+                    className="text-xs text-primary hover:underline font-medium transition-colors cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div className="relative mt-2">
                   <Input
                     id="password"
@@ -360,7 +371,17 @@ export default function LoginPage() {
         </CardContent>
       </Card>
 
-
-    </div >
+      <ForgotPasswordModal
+        isOpen={isForgotModalOpen}
+        onClose={() => setIsForgotModalOpen(false)}
+        onSuccess={(ident) => {
+          if (ident.includes('@')) {
+            setEmail(ident);
+          } else {
+            setMobile(ident);
+          }
+        }}
+      />
+    </div>
   )
 }

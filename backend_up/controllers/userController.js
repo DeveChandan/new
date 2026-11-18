@@ -1,5 +1,7 @@
 const { User, Worker, Employer, Admin } = require('../models/User.js');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const emailService = require('../services/emailService');
 const mongoose = require('mongoose');
 const Job = require('../models/Job.js');
 const Otp = require('../models/Otp');
@@ -150,7 +152,16 @@ const initiateRegistration = async (req, res) => {
     }
     const otp = crypto.randomInt(100000, 1000000).toString();
     try {
-      await Otp.create({ mobile, otp, registrationData: req.body });
+      // Security: Pre-hash password before saving in Otp.registrationData
+      const registrationData = { ...req.body };
+      if (registrationData.password && typeof registrationData.password === 'string') {
+        const salt = await bcrypt.genSalt(10);
+        registrationData.password = await bcrypt.hash(registrationData.password, salt);
+        registrationData.isPasswordHashed = true;
+      }
+
+      await Otp.deleteMany({ mobile, purpose: 'registration' });
+      await Otp.create({ mobile, otp, registrationData, purpose: 'registration', channel: 'sms' });
 
       // Send OTP via Fast2SMS
       const result = await sendOTP(mobile, otp);
@@ -819,9 +830,14 @@ const searchWorkers = async (req, res) => {
       const isAdmin = req.user && req.user.role === 'admin';
       const isUnlocked = unlockedWorkerIds.has(worker._id.toString());
 
+      if (!isSelf && !isAdmin) {
+        delete workerObj.bankDetails;
+      }
+
       if (!isSelf && !isAdmin && !isUnlocked) {
         delete workerObj.mobile;
         delete workerObj.email;
+        delete workerObj.documents;
       }
 
       // Compute distance in km if reference coordinates and worker coordinates exist
@@ -913,6 +929,11 @@ const getPublicUserProfile = async (req, res) => {
           res.json(finalUser);
           return;
         }
+      }
+
+      // Hide bank details from anyone other than self or admin
+      if (!isSelf && !isAdmin) {
+        delete userObject.bankDetails;
       }
 
       // If not self, admin, or unlocked employer, hide sensitive contact info
@@ -1318,7 +1339,11 @@ const updatePushToken = async (req, res) => {
 };
 
 const changePassword = async (req, res) => {
-  const { newPassword } = req.body;
+  const { currentPassword, newPassword } = req.body;
+
+  if (!currentPassword) {
+    return res.status(400).json({ message: 'Current password is required' });
+  }
 
   if (!newPassword) {
     return res.status(400).json({ message: 'New password is required' });
@@ -1330,13 +1355,19 @@ const changePassword = async (req, res) => {
   }
 
   try {
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select('+password');
 
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    const isMatch = await user.matchPassword(currentPassword);
+    if (!isMatch) {
+      return res.status(400).json({ message: 'Current password is incorrect' });
+    }
+
     user.password = newPassword;
+    user.passwordChangedAt = new Date(Date.now() - 1000);
     await user.save();
 
     logActivity({
@@ -1529,6 +1560,166 @@ const logoutUser = async (req, res) => {
   res.status(200).json({ message: 'Logged out successfully' });
 };
 
+
+/**
+ * Initiate Forgot Password (Dispatches OTP via SMS or Email)
+ */
+const initiateForgotPassword = async (req, res) => {
+  try {
+    const { identifier, channel = 'sms' } = req.body;
+
+    if (!identifier) {
+      return res.status(400).json({ message: 'Registered mobile number or email is required' });
+    }
+
+    const cleanIdentifier = identifier.toString().trim();
+    const query = cleanIdentifier.includes('@')
+      ? { email: cleanIdentifier.toLowerCase() }
+      : { mobile: cleanIdentifier };
+
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(404).json({ message: 'No account found matching this mobile number or email' });
+    }
+
+    // Determine target channel
+    let selectedChannel = channel === 'email' ? 'email' : 'sms';
+    if (selectedChannel === 'email' && !user.email) {
+      return res.status(400).json({ message: 'No registered email address on file for this account. Please request OTP via SMS.' });
+    }
+
+    // Generate secure 6-digit OTP
+    const otp = crypto.randomInt(100000, 1000000).toString();
+
+    // Delete existing pending forgot_password OTPs for this user
+    await Otp.deleteMany({
+      $or: [
+        { userId: user._id, purpose: 'forgot_password' },
+        { mobile: user.mobile, purpose: 'forgot_password' }
+      ]
+    });
+
+    await Otp.create({
+      mobile: user.mobile,
+      email: user.email,
+      otp,
+      userId: user._id,
+      purpose: 'forgot_password',
+      channel: selectedChannel,
+    });
+
+    // Helper maskers for privacy
+    const maskMobile = (mob) => mob ? mob.slice(0, 2) + '******' + mob.slice(-2) : '';
+    const maskEmail = (em) => {
+      if (!em) return '';
+      const [local, dom] = em.split('@');
+      return (local.length > 2 ? local.slice(0, 2) + '***' : local) + '@' + dom;
+    };
+
+    if (selectedChannel === 'email') {
+      await emailService.sendOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp,
+        purpose: 'forgot_password',
+      });
+      return res.status(200).json({
+        success: true,
+        message: `OTP sent successfully to ${maskEmail(user.email)}`,
+        channel: 'email',
+        destination: maskEmail(user.email),
+        hasEmail: true,
+        hasMobile: !!user.mobile,
+      });
+    } else {
+      const result = await sendOTP(user.mobile, otp);
+      if (result.development && process.env.NODE_ENV !== 'production') {
+        console.log(`Development Forgot Password OTP for ${user.mobile}: ${otp}`);
+      }
+      return res.status(200).json({
+        success: true,
+        message: `OTP sent successfully to ${maskMobile(user.mobile)}`,
+        channel: 'sms',
+        destination: maskMobile(user.mobile),
+        hasEmail: !!user.email,
+        maskedEmail: maskEmail(user.email),
+        hasMobile: true,
+      });
+    }
+  } catch (error) {
+    console.error('Error in initiateForgotPassword:', error);
+    res.status(500).json({ message: 'Failed to dispatch password reset OTP' });
+  }
+};
+
+/**
+ * Verify OTP and Reset Password
+ */
+const resetPasswordWithOtp = async (req, res) => {
+  try {
+    const { identifier, otp, newPassword } = req.body;
+
+    if (!identifier || !otp || !newPassword) {
+      return res.status(400).json({ message: 'Identifier, OTP, and new password are required' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters long' });
+    }
+
+    const cleanIdentifier = identifier.toString().trim();
+    const cleanOtp = otp.toString().trim();
+
+    const query = cleanIdentifier.includes('@')
+      ? { email: cleanIdentifier.toLowerCase() }
+      : { mobile: cleanIdentifier };
+
+    const user = await User.findOne(query);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    // Validate OTP record
+    const otpDoc = await Otp.findOne({
+      userId: user._id,
+      otp: cleanOtp,
+      purpose: 'forgot_password',
+    });
+
+    if (!otpDoc) {
+      return res.status(400).json({ message: 'Invalid or expired OTP. Please request a new code.' });
+    }
+
+    // Load full user doc including password field
+    const userDoc = await User.findById(user._id).select('+password');
+    userDoc.password = newPassword;
+    userDoc.passwordChangedAt = new Date(Date.now() - 1000);
+    await userDoc.save();
+
+    // Delete used OTP
+    await Otp.deleteMany({ userId: user._id, purpose: 'forgot_password' });
+
+    logActivity({
+      user: user._id,
+      userName: user.name,
+      userMobile: user.mobile,
+      role: user.role,
+      action: 'PASSWORD_RESET',
+      category: 'auth',
+      description: `${user.name} successfully reset their password via OTP`,
+      req,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Password reset successfully. You can now log in with your new password.',
+    });
+  } catch (error) {
+    console.error('Error in resetPasswordWithOtp:', error);
+    res.status(500).json({ message: 'Failed to reset password' });
+  }
+};
+
 module.exports = {
   checkMobile,
   registerUser,
@@ -1550,5 +1741,7 @@ module.exports = {
   updatePushToken,
   changePassword,
   initiateChangeMobile,
-  verifyChangeMobile
+  verifyChangeMobile,
+  initiateForgotPassword,
+  resetPasswordWithOtp
 };

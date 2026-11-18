@@ -3,6 +3,7 @@ const Subscription = require('../models/Subscription');
 const Payment = require('../models/Payment');
 const { User } = require('../models/User');
 const Invoice = require('../models/Invoice');
+const { applyPaytmRefund } = require('../utils/paytmUtils');
 const path = require('path');
 const fs = require('fs');
 
@@ -109,6 +110,37 @@ const getInvoiceById = async (req, res) => {
 };
 
 /**
+ * Helper to resolve invoice PDF path from private storage, fallback legacy uploads, or generate on-demand
+ */
+const resolveInvoiceFilePath = async (invoice) => {
+  const filename = `${invoice.invoiceNumber}.pdf`;
+  const privateDir = path.join(__dirname, '../storage/invoices');
+  const privatePath = path.join(privateDir, filename);
+
+  if (fs.existsSync(privatePath)) {
+    return privatePath;
+  }
+
+  // Check legacy uploads path
+  const legacyPath = path.join(__dirname, '../../uploads/invoices', filename);
+  if (fs.existsSync(legacyPath)) {
+    return legacyPath;
+  }
+
+  // Generate on-demand if missing
+  try {
+    const employer = await User.findById(invoice.employer);
+    const pdfService = require('../services/pdfService');
+    const generatedUrl = await pdfService.generateInvoicePDF(invoice, employer || {});
+    invoice.pdfUrl = generatedUrl;
+    await invoice.save();
+    return fs.existsSync(privatePath) ? privatePath : null;
+  } catch (genErr) {
+    console.error('[PaymentController] On-demand PDF generation error:', genErr);
+    return null;
+  }
+};
+/**
  * View/Stream invoice PDF (inline)
  */
 const viewInvoicePdf = async (req, res) => {
@@ -120,7 +152,6 @@ const viewInvoicePdf = async (req, res) => {
     const invoice = await Invoice.findOne(query);
 
     if (!invoice) {
-      // If invoice exists but belongs to someone else, return 403
       const existsOther = await Invoice.findById(id);
       if (existsOther) {
         return res.status(403).json({ success: false, code: 403, message: 'Access denied: You do not have permission to view this invoice' });
@@ -128,21 +159,7 @@ const viewInvoicePdf = async (req, res) => {
       return res.status(404).json({ success: false, code: 404, message: 'Invoice not found (404)' });
     }
 
-    let pdfPath = invoice.pdfUrl ? path.join(__dirname, '../..', invoice.pdfUrl) : null;
-
-    // If PDF file is missing on disk or pdfUrl was not set, generate it on demand
-    if (!pdfPath || !fs.existsSync(pdfPath)) {
-      try {
-        const employer = await User.findById(invoice.employer);
-        const pdfService = require('../services/pdfService');
-        const generatedUrl = await pdfService.generateInvoicePDF(invoice, employer || {});
-        invoice.pdfUrl = generatedUrl;
-        await invoice.save();
-        pdfPath = path.join(__dirname, '../..', generatedUrl);
-      } catch (genErr) {
-        console.error('[PaymentController] On-demand PDF generation error:', genErr);
-      }
-    }
+    const pdfPath = await resolveInvoiceFilePath(invoice);
 
     if (!pdfPath || !fs.existsSync(pdfPath)) {
       return res.status(404).json({ success: false, code: 404, message: 'Invoice PDF file not found on server (404)' });
@@ -175,27 +192,13 @@ const downloadInvoicePdf = async (req, res) => {
       return res.status(404).json({ success: false, code: 404, message: 'Invoice not found (404)' });
     }
 
-    let pdfPath = invoice.pdfUrl ? path.join(__dirname, '../..', invoice.pdfUrl) : null;
-
-    // If PDF file is missing on disk or pdfUrl was not set, generate it on demand
-    if (!pdfPath || !fs.existsSync(pdfPath)) {
-      try {
-        const employer = await User.findById(invoice.employer);
-        const pdfService = require('../services/pdfService');
-        const generatedUrl = await pdfService.generateInvoicePDF(invoice, employer || {});
-        invoice.pdfUrl = generatedUrl;
-        await invoice.save();
-        pdfPath = path.join(__dirname, '../..', generatedUrl);
-      } catch (genErr) {
-        console.error('[PaymentController] On-demand PDF generation error:', genErr);
-      }
-    }
+    const pdfPath = await resolveInvoiceFilePath(invoice);
 
     if (!pdfPath || !fs.existsSync(pdfPath)) {
       return res.status(404).json({ success: false, code: 404, message: 'Invoice PDF file not found on server (404)' });
     }
 
-    res.download(pdfPath, `${invoice.invoiceNumber || 'invoice'}.pdf`);
+    res.download(path.resolve(pdfPath), `${invoice.invoiceNumber || 'invoice'}.pdf`);
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -231,7 +234,7 @@ const canPostJob = async (req, res) => {
       });
     }
 
-    const Job = require('../models/Job'); // Import here to avoid circular dependency
+    const Job = require('../models/Job');
     const activeJobsCount = await Job.countDocuments({
       employer: employerId,
       status: { $in: ['open', 'in-progress'] }
@@ -277,12 +280,10 @@ const getAdminInvoices = async (req, res) => {
     const { status, search, startDate, endDate } = req.query;
     let query = {};
 
-    // Status filter
     if (status && status !== 'all') {
       query.status = status;
     }
 
-    // Search filter (Invoice Number, Employer Name, Employer Email)
     if (search) {
       const searchRegex = new RegExp(search, 'i');
       const employers = await User.find({
@@ -298,7 +299,6 @@ const getAdminInvoices = async (req, res) => {
       ];
     }
 
-    // Date range filter
     if (startDate || endDate) {
       query.createdAt = {};
       if (startDate) {
@@ -316,7 +316,6 @@ const getAdminInvoices = async (req, res) => {
       .populate('subscription', 'planType endDate startDate')
       .sort({ createdAt: -1 });
 
-    // Sync dueDate with subscription.endDate if mismatched
     for (const inv of invoices) {
       if (inv.subscription && inv.subscription.endDate && (!inv.dueDate || new Date(inv.dueDate).getTime() !== new Date(inv.subscription.endDate).getTime())) {
         Invoice.updateOne({ _id: inv._id }, { $set: { dueDate: inv.subscription.endDate } }).exec().catch(() => {});
@@ -372,7 +371,6 @@ const sendPaymentReminder = async (req, res) => {
       return res.status(400).json({ message: 'Employer has no email address on file' });
     }
 
-    // Send real payment reminder email
     const emailService = require('../services/emailService');
     await emailService.sendPaymentReminderEmail({
       to: invoice.employer.email,
@@ -380,7 +378,6 @@ const sendPaymentReminder = async (req, res) => {
       invoice,
     });
 
-    // Mark reminder as sent
     invoice.emailSent = true;
     invoice.reminderSentAt = new Date();
     await invoice.save();
@@ -393,93 +390,19 @@ const sendPaymentReminder = async (req, res) => {
 
 /**
  * Purchase the worklog tracking add-on
- * Grants 30-day worklog access to basic/pro employers.
+ * Direct unsecured activation is disabled to prevent bypass.
+ * Addons must be initiated via payment gateway.
  */
 const purchaseWorklogAddon = async (req, res) => {
-  const employerId = req.user._id;
-
-  try {
-    // Find the employer's active subscription
-    const subscription = await Subscription.findOne({
-      employer: employerId,
-      status: 'active',
-      endDate: { $gte: new Date() },
-    }).sort({ createdAt: -1 });
-
-    if (!subscription) {
-      return res.status(400).json({
-        message: 'You need an active subscription to purchase add-ons.',
-      });
-    }
-
-    // Premium plan already includes worklog tracking
-    if (subscription.planType === 'premium') {
-      return res.status(400).json({
-        message: 'Worklog tracking is already included in your Premium plan.',
-      });
-    }
-
-    // Prevent double-purchase if access is still active
-    if (
-      subscription.worklogAccessExpiry &&
-      new Date(subscription.worklogAccessExpiry) > new Date()
-    ) {
-      const daysLeft = Math.ceil(
-        (new Date(subscription.worklogAccessExpiry) - new Date()) / (1000 * 60 * 60 * 24)
-      );
-      return res.status(400).json({
-        message: `Worklog access is already active for ${daysLeft} more day(s).`,
-      });
-    }
-
-    const ADDON_PRICE = 2499;
-    const TAX_RATE = 0.18; // 18% GST
-    const taxAmount = Math.round(ADDON_PRICE * TAX_RATE);
-    const totalAmount = ADDON_PRICE + taxAmount;
-
-    // Set worklog access for 30 days
-    const expiry = new Date();
-    expiry.setDate(expiry.getDate() + 30);
-    subscription.worklogAccessExpiry = expiry;
-    await subscription.save();
-
-    // Create invoice record for this add-on purchase
-    const dueDate = new Date(expiry);
-
-    const invoice = await Invoice.create({
-      employer: employerId,
-      subscription: subscription._id,
-      items: [{
-        description: 'Worklog Tracking Add-on (30 Days)',
-        quantity: 1,
-        unitPrice: ADDON_PRICE,
-        amount: ADDON_PRICE,
-      }],
-      subtotal: ADDON_PRICE,
-      taxAmount,
-      totalAmount,
-      dueDate,
-      status: 'paid',
-    });
-
-    res.status(200).json({
-      message: 'Worklog tracking add-on activated successfully for 30 days.',
-      worklogAccessExpiry: subscription.worklogAccessExpiry,
-      invoice: {
-        id: invoice._id,
-        invoiceNumber: invoice.invoiceNumber,
-        totalAmount: invoice.totalAmount,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  return res.status(400).json({
+    success: false,
+    message: 'Direct addon activation without payment is disabled. Please initiate payment via /api/payments/paytm/initiate with planId "worklog_access".'
+  });
 };
 
 /**
  * Admin: Process refund for a subscription
  * Refund Policy: Full refund within 48 hours if no features used.
- * No refund after 48 hours or if features have been used.
  */
 const processRefund = async (req, res) => {
   try {
@@ -499,24 +422,18 @@ const processRefund = async (req, res) => {
       return res.status(404).json({ message: 'Employer not found' });
     }
 
-    // Check if already cancelled/refunded
     if (subscription.status === 'cancelled') {
       return res.status(400).json({ message: 'Subscription is already cancelled' });
     }
 
-    // Free plans don't need refunds
     if (subscription.price === 0 || subscription.planType === 'free') {
       return res.status(400).json({ message: 'Free plan subscriptions cannot be refunded' });
     }
 
-    // Calculate hours since subscription started
     const hoursSinceStart = (new Date() - new Date(subscription.startDate)) / (1000 * 60 * 60);
     const within48Hours = hoursSinceStart <= 48;
-
-    // Check if features have been used
     const featuresUsed = subscription.databaseUnlocksUsed > 0 || subscription.locationChangesUsed > 0;
 
-    // Check if any jobs were posted with this subscription
     const Job = require('../models/Job');
     const jobsPosted = await Job.countDocuments({
       employer: subscription.employer,
@@ -528,13 +445,11 @@ const processRefund = async (req, res) => {
     let refundType = 'none';
 
     if (within48Hours && !featuresUsed && jobsPosted === 0) {
-      // Full refund — within 48 hours, no features used
       refundEligible = true;
       const TAX_RATE = 0.18;
       refundAmount = subscription.price + Math.round(subscription.price * TAX_RATE);
       refundType = 'full';
-    } else if (!within48Hours || featuresUsed || jobsPosted > 0) {
-      // Not eligible per policy
+    } else {
       refundEligible = false;
       refundType = 'ineligible';
     }
@@ -562,30 +477,51 @@ const processRefund = async (req, res) => {
       { $set: { status: 'refunded' } }
     );
 
-    // Mark related payment as refunded
+    // Find related payment
     const payment = await Payment.findOne({
       user: subscription.employer,
       planId: subscription.planType,
       status: 'success'
     }).sort({ createdAt: -1 });
 
+    let gatewayRefundResult = null;
+
     if (payment) {
       payment.status = 'refunded';
+
+      // Dispatch refund to Paytm Gateway API if payment has txnId
+      if (payment.txnId) {
+        try {
+          const refId = `REF_${Date.now()}_${payment.orderId.slice(-6)}`;
+          gatewayRefundResult = await applyPaytmRefund({
+            orderId: payment.orderId,
+            txnId: payment.txnId,
+            refId,
+            refundAmount,
+          });
+          payment.gatewayResponse = {
+            ...payment.gatewayResponse,
+            refundResponse: gatewayRefundResult
+          };
+          console.log(`📡 Paytm Refund API responded for order ${payment.orderId}:`, gatewayRefundResult?.body?.resultInfo);
+        } catch (refundErr) {
+          console.warn('⚠️ Paytm Gateway Refund API error (manual settlement may be required):', refundErr.message);
+        }
+      }
+
       await payment.save();
     }
 
-    // Clear subscription reference from user
     employer.subscription = null;
     await employer.save();
 
-    // Send notification to employer
     const notificationService = require('../services/notificationService');
     await notificationService.createAndSend({
       userId: subscription.employer,
       userRole: 'employer',
       type: 'subscription_cancelled',
       title: 'Subscription Refunded',
-      message: `Your ${subscription.planType} subscription has been refunded. ₹${refundAmount} will be credited within 5-7 business days.`,
+      message: `Your ${subscription.planType} subscription has been refunded. ₹${refundAmount} will be credited to your original payment method.`,
       relatedId: subscription._id,
       relatedModel: 'Subscription',
       actionUrl: '/subscriptions'
@@ -596,6 +532,7 @@ const processRefund = async (req, res) => {
       refundAmount,
       refundType,
       reason: reason || 'Admin processed refund',
+      gatewayResponse: gatewayRefundResult?.body?.resultInfo || null,
       note: 'Amount will be credited to original payment method within 5-7 business days via Paytm.',
       subscription: {
         id: subscription._id,

@@ -21,7 +21,9 @@ const {
   checkMobile,
   changePassword,
   initiateChangeMobile,
-  verifyChangeMobile
+  verifyChangeMobile,
+  initiateForgotPassword,
+  resetPasswordWithOtp
 } = require('../controllers/userController');
 const { protect } = require('../middleware/authMiddleware');
 const { admin } = require('../middleware/adminMiddleware');
@@ -57,5 +59,9 @@ router.put('/change-password', protect, changePassword);
 // Change Mobile Number with OTP Verification
 router.post('/change-mobile/send-otp', protect, otpLimiter, initiateChangeMobile);
 router.post('/change-mobile/verify-otp', protect, authLimiter, verifyChangeMobile);
+
+// Forgot Password / Password Reset via OTP (SMS & Email Fallback)
+router.post('/forgot-password/send-otp', otpLimiter, initiateForgotPassword);
+router.post('/forgot-password/reset', authLimiter, resetPasswordWithOtp);
 
 module.exports = router;

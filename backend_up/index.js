@@ -1,6 +1,9 @@
+const dotenv = require('dotenv');
+// Load environment variables before ANY other local imports
+dotenv.config();
+
 const express = require('express');
 const cors = require('cors');
-const dotenv = require('dotenv');
 const connectDB = require('./config/db');
 const http = require('http');
 const path = require('path');
@@ -18,9 +21,6 @@ const { apiLimiter, loadRateLimitsFromDb } = require('./middleware/rateLimiter')
 const { performanceMonitoring, getMetrics } = require('./middleware/monitoring');
 const cookieParser = require('cookie-parser');
 const compression = require('compression');
-
-// Load environment variables
-dotenv.config();
 
 // Silence verbose console logs in production (preserves console.error and console.warn for diagnostics)
 if (process.env.NODE_ENV === 'production' && process.env.ENABLE_CONSOLE_LOGS !== 'true') {
@@ -74,10 +74,14 @@ app.use(performanceMonitoring); // Add performance monitoring
 app.use(requestLogger);
 
 // CORS configuration
-// We use a custom wrapper to allow all origins for the Paytm callback route,
-// as it must be accessible by external redirects from Paytm's domain.
+// We use a custom wrapper to allow all origins for the Paytm callback & webhook routes,
+// as they must be accessible by external redirects & S2S server notifications from Paytm's domain.
 app.use((req, res, next) => {
-  if (req.originalUrl && req.originalUrl.includes('/api/payments/paytm/callback')) {
+  if (
+    req.originalUrl &&
+    (req.originalUrl.includes('/api/payments/paytm/callback') ||
+     req.originalUrl.includes('/api/payments/paytm/webhook'))
+  ) {
     return cors({ origin: true, credentials: true })(req, res, next);
   }
   return cors(corsOptions)(req, res, next);
@@ -109,9 +113,14 @@ app.use('/uploads', (req, res, next) => {
   next();
 });
 
-// Guard sensitive uploads (invoices, identity documents) from unauthorized public access
-const { protect: authProtect } = require('./middleware/authMiddleware');
-app.use('/uploads/invoices', authProtect);
+// Block public/static access to invoices directory (Invoices are isolated in private storage and served strictly via /api/payments/invoices/:id/pdf)
+app.use('/uploads/invoices', (req, res) => {
+  res.status(403).json({
+    success: false,
+    code: 403,
+    message: 'Direct invoice static access is restricted for security. Please use /api/payments/invoices/:id/pdf'
+  });
+});
 
 // Serve static files AFTER CORS and guards are set
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));

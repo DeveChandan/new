@@ -1,8 +1,8 @@
 const cron = require('node-cron');
 const Payment = require('../models/Payment');
-const { activateSubscription, activateWorklogAddon } = require('../services/subscriptionService');
+const { queryPaytmStatus, getPaytmConfig } = require('../utils/paytmUtils');
+const { fulfillPaymentSuccess } = require('../controllers/paytmController');
 const { emitToUser } = require('../socket');
-const { queryPaytmStatus } = require('../utils/paytmUtils');
 
 // Main reconciliation process
 const reconcilePayments = async () => {
@@ -34,8 +34,7 @@ const reconcilePayments = async () => {
         }
 
         // 2. Check if Paytm is configured before making external API calls
-        const mid = (process.env.PAYTM_MID || '').trim();
-        const mkey = (process.env.PAYTM_MERCHANT_KEY || '').trim();
+        const { mid, mkey } = getPaytmConfig();
         if (!mid || mid === 'YOUR_MID_HERE' || !mkey || mkey === 'YOUR_KEY_HERE') {
             console.log('ℹ️ Paytm credentials not configured in .env, skipping active status query.');
             return;
@@ -88,41 +87,17 @@ const reconcilePayments = async () => {
                         continue;
                     }
 
-                    // Reconcile as SUCCESS
-                    payment.status = 'success';
-                    payment.txnId = body.txnId;
-                    payment.bankTxnId = body.bankTxnId;
-                    payment.paymentMethod = body.paymentMode;
-                    payment.gatewayResponse = body;
-                    await payment.save();
+                    // Reconcile via shared atomic processor
+                    await fulfillPaymentSuccess({
+                        orderId: payment.orderId,
+                        txnId: body.txnId,
+                        bankTxnId: body.bankTxnId,
+                        paymentMethod: body.paymentMode,
+                        gatewayResponse: body,
+                        source: 'reconciliation_cron'
+                    });
 
                     console.log(`✅ Order ${payment.orderId} successfully reconciled to success.`);
-
-                    // Push live notification update via WebSockets
-                    emitToUser(payment.user.toString(), 'payment:status', {
-                        orderId: payment.orderId,
-                        status: 'success',
-                        txnId: body.txnId
-                    });
-
-                    // Activate asynchronously in background
-                    setImmediate(async () => {
-                        if (payment.planId === 'worklog_access') {
-                            try {
-                                await activateWorklogAddon(payment.user);
-                                console.log(`✅ [Reconciler] Worklog Access activated asynchronously for user ${payment.user}`);
-                            } catch (subError) {
-                                console.error('❌ [Reconciler] Failed to activate worklog addon asynchronously:', subError);
-                            }
-                        } else if (payment.planId) {
-                            try {
-                                await activateSubscription(payment.user, payment.planId);
-                                console.log(`✅ [Reconciler] Subscription activated asynchronously for user ${payment.user} - Plan: ${payment.planId}`);
-                            } catch (subError) {
-                                console.error('❌ [Reconciler] Failed to activate subscription asynchronously:', subError);
-                            }
-                        }
-                    });
 
                 } else if (resultStatus === 'TXN_FAILURE' || resultStatus === 'RESP_FAILURE') {
                     payment.status = 'failure';
@@ -148,8 +123,11 @@ const reconcilePayments = async () => {
 };
 
 const registerReconciliationCron = () => {
-    // Run every 10 minutes
-    cron.schedule('*/10 * * * *', reconcilePayments);
+    // Run every 5 minutes
+    cron.schedule('*/5 * * * *', () => {
+        reconcilePayments();
+    });
+    console.log('⏰ Payment status reconciliation cron job registered (runs every 5 minutes).');
 };
 
 module.exports = registerReconciliationCron;

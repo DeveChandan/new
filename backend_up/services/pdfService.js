@@ -12,8 +12,8 @@ class PDFService {
     async generateInvoicePDF(invoice, employer) {
         return new Promise((resolve, reject) => {
             try {
-                // Create uploads/invoices directory if it doesn't exist
-                const invoicesDir = path.join(__dirname, '../../uploads/invoices');
+                // Private storage directory (outside public uploads)
+                const invoicesDir = path.join(__dirname, '../storage/invoices');
                 if (!fs.existsSync(invoicesDir)) {
                     fs.mkdirSync(invoicesDir, { recursive: true });
                 }
@@ -171,7 +171,7 @@ class PDFService {
                 doc.end();
 
                 stream.on('finish', () => {
-                    resolve(`/uploads/invoices/${filename}`);
+                    resolve(`/api/payments/invoices/${invoice._id}/pdf`);
                 });
 
                 stream.on('error', (error) => {

@@ -1,9 +1,16 @@
 const https = require('https');
 const PaytmChecksum = require('paytmchecksum');
 
-const PAYTM_MID = (process.env.PAYTM_MID || '').trim();
-const PAYTM_MERCHANT_KEY = (process.env.PAYTM_MERCHANT_KEY || '').trim();
-const WEBSITE = (process.env.PAYTM_WEBSITE || 'WEBSTAGING').trim();
+/**
+ * Get dynamic Paytm configuration from live process.env
+ */
+const getPaytmConfig = () => {
+    return {
+        mid: (process.env.PAYTM_MID || '').trim(),
+        mkey: (process.env.PAYTM_MERCHANT_KEY || '').trim(),
+        website: (process.env.PAYTM_WEBSITE || 'WEBSTAGING').trim()
+    };
+};
 
 // Helper function to extract exact raw body string from Paytm JSON response
 const extractRawBody = (jsonString) => {
@@ -49,29 +56,31 @@ const extractRawBody = (jsonString) => {
 
 // Helper function to query Paytm Status API
 const queryPaytmStatus = async (orderId) => {
-    if (!PAYTM_MID || PAYTM_MID === 'YOUR_MID_HERE') {
+    const { mid, mkey, website } = getPaytmConfig();
+
+    if (!mid || mid === 'YOUR_MID_HERE') {
         throw new Error('PAYTM_MID is not configured.');
     }
-    if (!PAYTM_MERCHANT_KEY || PAYTM_MERCHANT_KEY === 'YOUR_KEY_HERE') {
+    if (!mkey || mkey === 'YOUR_KEY_HERE') {
         throw new Error('PAYTM_MERCHANT_KEY is not configured.');
     }
 
     const paytmParams = {
         body: {
-            mid: PAYTM_MID,
+            mid: mid,
             orderId: orderId.toString().trim()
         }
     };
 
     const bodyString = JSON.stringify(paytmParams.body);
-    const checksum = await PaytmChecksum.generateSignature(bodyString, PAYTM_MERCHANT_KEY);
+    const checksum = await PaytmChecksum.generateSignature(bodyString, mkey);
     paytmParams.head = { signature: checksum };
 
     const post_data = JSON.stringify(paytmParams);
     const options = {
-        hostname: WEBSITE === 'WEBSTAGING' ? 'securestage.paytmpayments.com' : 'secure.paytmpayments.com',
+        hostname: website === 'WEBSTAGING' ? 'securestage.paytmpayments.com' : 'secure.paytmpayments.com',
         port: 443,
-        path: `/v3/order/status?mid=${PAYTM_MID}`,
+        path: `/v3/order/status?mid=${mid}`,
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -99,7 +108,7 @@ const queryPaytmStatus = async (orderId) => {
                         return reject(new Error("Failed to extract raw body string from Paytm response"));
                     }
 
-                    const isSignatureValid = PaytmChecksum.verifySignature(rawBodyString, PAYTM_MERCHANT_KEY, resData.head.signature);
+                    const isSignatureValid = PaytmChecksum.verifySignature(rawBodyString, mkey, resData.head.signature);
                     
                     if (!isSignatureValid) {
                         return reject(new Error("Paytm response signature verification failed. Possible payload tampering."));
@@ -121,4 +130,62 @@ const queryPaytmStatus = async (orderId) => {
     });
 };
 
-module.exports = { extractRawBody, queryPaytmStatus };
+/**
+ * Apply for Paytm Refund via S2S API
+ */
+const applyPaytmRefund = async ({ orderId, txnId, refId, refundAmount }) => {
+    const { mid, mkey, website } = getPaytmConfig();
+
+    if (!mid || mid === 'YOUR_MID_HERE' || !mkey || mkey === 'YOUR_KEY_HERE') {
+        throw new Error('Paytm credentials not configured for refund.');
+    }
+
+    const paytmParams = {
+        body: {
+            mid,
+            txnType: 'REFUND',
+            orderId: orderId.toString().trim(),
+            txnId: txnId.toString().trim(),
+            refId: refId.toString().trim(),
+            refundAmount: parseFloat(refundAmount).toFixed(2),
+        }
+    };
+
+    const bodyString = JSON.stringify(paytmParams.body);
+    const checksum = await PaytmChecksum.generateSignature(bodyString, mkey);
+    paytmParams.head = { signature: checksum };
+
+    const post_data = JSON.stringify(paytmParams);
+    const options = {
+        hostname: website === 'WEBSTAGING' ? 'securestage.paytmpayments.com' : 'secure.paytmpayments.com',
+        port: 443,
+        path: '/refund/apply',
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(post_data),
+            'User-Agent': 'Node/22'
+        }
+    };
+
+    return new Promise((resolve, reject) => {
+        let response = '';
+        const post_req = https.request(options, (post_res) => {
+            post_res.on('data', (chunk) => { response += chunk; });
+            post_res.on('end', () => {
+                try {
+                    const resData = JSON.parse(response);
+                    resolve(resData);
+                } catch (err) {
+                    reject(new Error(`Paytm refund parse error: ${response}`));
+                }
+            });
+        });
+
+        post_req.on('error', (e) => reject(e));
+        post_req.write(post_data);
+        post_req.end();
+    });
+};
+
+module.exports = { getPaytmConfig, extractRawBody, queryPaytmStatus, applyPaytmRefund };

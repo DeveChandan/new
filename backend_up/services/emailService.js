@@ -275,6 +275,67 @@ class EmailService {
   }
 
   /**
+   * Send OTP email for verification or password reset
+   * @param {Object} params
+   * @param {string} params.to - Recipient email
+   * @param {string} [params.name] - User name
+   * @param {string} params.otp - 6-digit OTP code
+   * @param {string} [params.purpose] - 'forgot_password' or 'verification'
+   */
+  async sendOtpEmail({ to, name, otp, purpose = 'forgot_password' }) {
+    const isForgotPassword = purpose === 'forgot_password';
+    const title = isForgotPassword ? 'Password Reset OTP' : 'Verification OTP';
+    const message = isForgotPassword
+      ? 'You requested to reset your password for your Shramik Seva account. Use the OTP code below to set a new password:'
+      : 'Use the OTP code below to verify your account:';
+
+    const mailOptions = {
+      from: process.env.SMTP_FROM || 'noreply@shramikseva.com',
+      to,
+      subject: `${title} - ${process.env.COMPANY_NAME || 'Shramik Seva'}`,
+      html: `
+        <!DOCTYPE html>
+        <html>
+        <body style="font-family: Arial, sans-serif; color: #333; line-height: 1.6; background-color: #f4f6f8; margin: 0; padding: 20px;">
+          <div style="max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+            <div style="background: #2563eb; color: #ffffff; padding: 24px; text-align: center;">
+              <h1 style="margin: 0; font-size: 24px; font-weight: bold;">Shramik Seva</h1>
+              <p style="margin: 6px 0 0; font-size: 14px; opacity: 0.9;">${title}</p>
+            </div>
+            <div style="padding: 30px 24px; text-align: center;">
+              <p style="font-size: 16px; margin-bottom: 20px; text-align: left;">Hello ${name ? name : 'User'},</p>
+              <p style="font-size: 15px; color: #4b5563; text-align: left; margin-bottom: 24px;">${message}</p>
+              <div style="background: #f1f5f9; border: 2px dashed #94a3b8; border-radius: 10px; padding: 18px; margin: 24px 0; display: inline-block; width: 80%;">
+                <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #1e293b; font-family: monospace;">${otp}</span>
+              </div>
+              <p style="font-size: 13px; color: #64748b; margin-top: 16px;">This OTP is valid for <strong>10 minutes</strong>. Do not share this OTP with anyone.</p>
+              <p style="font-size: 13px; color: #94a3b8; margin-top: 24px; text-align: left; border-top: 1px solid #e2e8f0; padding-top: 16px;">If you did not request this, please ignore this email or contact support immediately.</p>
+            </div>
+          </div>
+        </body>
+        </html>
+      `,
+    };
+
+    try {
+      if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+        console.log(`[Development/Fallback Email OTP] To: ${to} | Code: ${otp}`);
+        return { success: true, development: true };
+      }
+      const info = await this.transporter.sendMail(mailOptions);
+      console.log('OTP email dispatched:', info.messageId);
+      return { success: true, messageId: info.messageId };
+    } catch (error) {
+      console.error('Error sending OTP email:', error.message);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(`[Development Fallback Email OTP] To: ${to} | Code: ${otp}`);
+        return { success: true, development: true };
+      }
+      throw error;
+    }
+  }
+
+  /**
    * Verify SMTP connection
    */
   async verifyConnection() {

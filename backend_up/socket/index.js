@@ -142,14 +142,26 @@ const initSocket = (httpServer) => {
       console.log(`👋 User left job room: job:${jobId}`);
     });
 
-    // Send message (legacy support)
-    socket.on('sendMessage', ({ conversationId, sender, text }) => {
-      io.to(conversationId).emit('receiveMessage', { conversationId, sender, text });
+    // Send message (legacy support - secured)
+    socket.on('sendMessage', async ({ conversationId, text }) => {
+      if (!userId) {
+        return socket.emit('error', { message: 'Authentication required to send messages' });
+      }
+      try {
+        const Conversation = require('../models/Conversation');
+        const conversation = await Conversation.findById(conversationId).select('members');
+        if (!conversation || !conversation.members.some(m => m.toString() === userId)) {
+          return socket.emit('error', { message: 'Not authorized for this conversation' });
+        }
+        io.to(conversationId).emit('receiveMessage', { conversationId, sender: userId, text });
+      } catch (err) {
+        console.error('Socket sendMessage error:', err);
+      }
     });
 
-    // Notifications (legacy support)
-    socket.on('sendNotification', ({ receiverId, type, message }) => {
-      io.to(receiverId).emit('receiveNotification', { type, message });
+    // Notifications (legacy support - restricted to server-side dispatch)
+    socket.on('sendNotification', () => {
+      socket.emit('error', { message: 'Direct client-side notification dispatch is disabled for security' });
     });
 
     // Join a user-specific room — only allow joining own personal room

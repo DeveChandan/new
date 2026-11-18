@@ -375,10 +375,24 @@ export class APIClient {
     return this.request("/users/dashboard/worker")
   }
 
-  async changePassword(newPassword: string): Promise<any> {
+  async changePassword(currentPassword: string, newPassword: string): Promise<any> {
     return this.request("/users/change-password", {
       method: "PUT",
-      body: JSON.stringify({ newPassword }),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+  }
+
+  async requestForgotPasswordOtp(identifier: string, channel: 'sms' | 'email' = 'sms'): Promise<any> {
+    return this.request("/users/forgot-password/send-otp", {
+      method: "POST",
+      body: JSON.stringify({ identifier, channel }),
+    })
+  }
+
+  async resetPasswordWithOtp(data: { identifier: string; otp: string; newPassword: string }): Promise<any> {
+    return this.request("/users/forgot-password/reset", {
+      method: "POST",
+      body: JSON.stringify(data),
     })
   }
 
@@ -615,6 +629,16 @@ export class APIClient {
       method: "POST",
       body: JSON.stringify(data),
     })
+  }
+
+  async getPaymentStatus(orderId: string) {
+    return this.request<{
+      success: boolean;
+      status: 'pending' | 'success' | 'failure' | 'failed';
+      txnId?: string;
+      planId?: string;
+      amount?: number;
+    }>("/payments/paytm/status/" + encodeURIComponent(orderId));
   }
 
   async createSubscription(plan: "free" | "basic" | "premium" | "pro") {

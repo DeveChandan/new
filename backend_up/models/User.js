@@ -46,6 +46,9 @@ const userSchema = new mongoose.Schema({
     minlength: [6, 'Password must be at least 6 characters'],
     select: false
   },
+  passwordChangedAt: {
+    type: Date,
+  },
   mobile: {
     type: String,
     required: [true, 'Mobile number is required'],
@@ -123,14 +126,22 @@ userSchema.index({ isActive: 1, accountStatus: 1 });
 userSchema.index({ role: 1, createdAt: -1 });
 
 // Pre-save hook for password hashing
-// Pre-save hook for password hashing
 userSchema.pre('save', async function () {
   if (!this.isModified('password') || !this.password) {
     return;
   }
 
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
+  // Prevent double-hashing if already a bcrypt hash (e.g. from initiateRegistration)
+  const isAlreadyHashed = /^\$2[aby]\$\d{2}\$[./0-9A-Za-z]{53}$/.test(this.password);
+  if (!isAlreadyHashed) {
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
+  }
+
+  // Invalidate previous JWT tokens if password was modified on existing user
+  if (!this.isNew) {
+    this.passwordChangedAt = new Date(Date.now() - 1000);
+  }
 });
 
 // Instance methods

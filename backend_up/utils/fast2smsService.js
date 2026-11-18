@@ -39,12 +39,15 @@ const sendOTP = async (mobile, otp) => {
             cleanMobile = cleanMobile.slice(-10);
         }
 
-        const url = `https://www.fast2sms.com/dev/bulkV2?authorization=${FAST2SMS_API_KEY}&route=dlt&sender_id=${FAST2SMS_SENDER_ID}&message=${FAST2SMS_TEMPLATE_ID}&variables_values=${otp}&flash=0&numbers=${cleanMobile}`;
+        const url = `https://www.fast2sms.com/dev/bulkV2?route=dlt&sender_id=${FAST2SMS_SENDER_ID}&message=${FAST2SMS_TEMPLATE_ID}&variables_values=${otp}&flash=0&numbers=${cleanMobile}`;
 
-        console.log('Sending OTP request to Fast2SMS URL:', url.replace(FAST2SMS_API_KEY, 'HIDDEN_API_KEY'));
+        console.log('Sending OTP request to Fast2SMS URL:', url);
 
         const response = await axios.get(url, {
-            headers: { 'Content-Type': 'application/json' }
+            headers: {
+                'authorization': FAST2SMS_API_KEY,
+                'Content-Type': 'application/json'
+            }
         });
 
         console.log('Fast2SMS API Response:', response.data);

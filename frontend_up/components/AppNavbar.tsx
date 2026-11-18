@@ -125,12 +125,12 @@ export default function AppNavbar({
     : currentUser?.role === "worker"
     ? "/dashboard/worker"
     : currentUser?.role === "admin"
-    ? "/admin"
+    ? "/admin/dashboard"
     : "/"
 
   // Check if link is active
   const isActive = (href: string) => {
-    if (href === "/dashboard/employer" || href === "/dashboard/worker") {
+    if (href === "/dashboard/employer" || href === "/dashboard/worker" || href === "/admin/dashboard") {
       return pathname === href
     }
     return pathname.startsWith(href)

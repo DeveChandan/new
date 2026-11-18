@@ -88,9 +88,10 @@ export default function HiredJobDetailPage() {
   const handleUnlockWorklogs = async () => {
     setPurchasing(true);
     try {
-      const orderId = `ADDON_${Date.now()}`;
+      const activeLocale = typeof window !== "undefined" ? window.location.pathname.split("/")[1] || "en" : "en";
+      const orderId = `SS-${activeLocale.toUpperCase()}-WEB-ADDON-${String(Date.now()).slice(-8)}`;
       const response = await apiClient.initiatePaytmPayment({
-        amount: 2499,
+        amount: 2949, // Base 2499 + 18% GST
         orderId,
         customerId: user?._id || '',
         email: user?.email,

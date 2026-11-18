@@ -19,7 +19,7 @@ router.get('/can-post', protect, paymentController.canPostJob);
 // POST /api/payments/subscribe
 router.post('/subscribe', protect, paymentController.createSubscription);
 
-// POST /api/payments/addon
+// POST /api/payments/addon (Secured - requires gateway initiation)
 router.post('/addon', protect, paymentController.purchaseWorklogAddon);
 
 // GET /api/payments/preview
@@ -57,10 +57,12 @@ router.post('/admin/refund', protect, admin, paymentController.processRefund);
 
 // POST /api/payments/paytm/initiate
 router.post('/paytm/initiate', protect, paytmController.initiateWithPaytm);
-// router.post('/paytm/initiate', paytmController.initiateWithPaytm); // Temporary bypass for testing
 
-// POST /api/payments/paytm/callback
+// POST /api/payments/paytm/callback (Browser Form-POST redirection)
 router.post('/paytm/callback', paytmController.handlePaytmCallback);
+
+// POST /api/payments/paytm/webhook (Dedicated Server-to-Server asynchronous webhook)
+router.post('/paytm/webhook', paytmController.handlePaytmWebhook);
 
 // GET /api/payments/paytm/pay
 router.get('/paytm/pay', paytmController.renderPaytmForm);
