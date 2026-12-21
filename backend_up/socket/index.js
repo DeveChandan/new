@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const { corsOptions } = require('../middleware/security');
+const { User } = require('../models/User');
 
 let io;
 
@@ -12,6 +14,13 @@ const rateLimits = new Map(); // socketId -> { count, lastReset }
 const RATE_LIMIT_WINDOW_MS = 60000; // 1 minute
 const MAX_EVENTS_PER_WINDOW = 120; // 120 events per minute
 
+const isConversationMember = async (conversationId, userId) => {
+  if (!conversationId || !mongoose.Types.ObjectId.isValid(conversationId)) return false;
+  const Conversation = require('../models/Conversation');
+  const exists = await Conversation.exists({ _id: conversationId, members: userId });
+  return Boolean(exists);
+};
+
 const initSocket = (httpServer) => {
   io = require('socket.io')(httpServer, {
     path: '/api/socket.io',
@@ -19,7 +28,7 @@ const initSocket = (httpServer) => {
   });
 
   // Socket authentication middleware
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     // Implement Event Rate Limiting per socket
     socket.use((packet, nextPacket) => {
       const now = Date.now();
@@ -56,9 +65,22 @@ const initSocket = (httpServer) => {
         return next();
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      socket.userId = decoded.id;
-      socket.userRole = decoded.role;
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      const user = await User.findById(decoded.id).select('role isActive accountStatus passwordChangedAt');
+      if (!user || user.isActive === false || user.accountStatus === 'suspended' || user.accountStatus === 'deactivated') {
+        socket.userId = null;
+        return next();
+      }
+      if (user.passwordChangedAt && decoded.iat) {
+        const changedTs = Math.floor(user.passwordChangedAt.getTime() / 1000);
+        if (decoded.iat < changedTs) {
+          socket.userId = null;
+          return next();
+        }
+      }
+
+      socket.userId = user._id.toString();
+      socket.userRole = user.role;
       next();
     } catch (error) {
       console.log('⚠️  Socket authentication error:', error.message);
@@ -173,87 +195,91 @@ const initSocket = (httpServer) => {
       console.log(`🔐 User ${userId} confirmed in their personal room`);
     });
 
-    // Typing indicators
-    socket.on('typing:start', ({ conversationId, receiverId }) => {
-      if (userId) {
-        // Emit to conversation room
-        socket.to(conversationId).emit('typing:start', {
+    // Typing indicators — require authentication and conversation membership
+    socket.on('typing:start', async ({ conversationId, receiverId } = {}) => {
+      if (!userId || !(await isConversationMember(conversationId, userId))) return;
+      socket.to(conversationId).emit('typing:start', {
+        conversationId,
+        userId,
+      });
+
+      if (receiverId && mongoose.Types.ObjectId.isValid(receiverId)) {
+        io.to(`user:${receiverId}`).emit('typing:start', {
           conversationId,
           userId,
         });
-
-        // Also emit to specific user room
-        if (receiverId) {
-          io.to(`user:${receiverId}`).emit('typing:start', {
-            conversationId,
-            userId,
-          });
-        }
       }
     });
 
-    socket.on('typing:stop', ({ conversationId, receiverId }) => {
-      if (userId) {
-        socket.to(conversationId).emit('typing:stop', {
+    socket.on('typing:stop', async ({ conversationId, receiverId } = {}) => {
+      if (!userId || !(await isConversationMember(conversationId, userId))) return;
+      socket.to(conversationId).emit('typing:stop', {
+        conversationId,
+        userId,
+      });
+
+      if (receiverId && mongoose.Types.ObjectId.isValid(receiverId)) {
+        io.to(`user:${receiverId}`).emit('typing:stop', {
           conversationId,
           userId,
         });
-
-        if (receiverId) {
-          io.to(`user:${receiverId}`).emit('typing:stop', {
-            conversationId,
-            userId,
-          });
-        }
       }
     });
 
     // Legacy typing events
-    socket.on('typing', ({ conversationId, userId: typingUserId }) => {
-      socket.to(conversationId).emit('userTyping', { userId: typingUserId });
+    socket.on('typing', async ({ conversationId } = {}) => {
+      if (!userId || !(await isConversationMember(conversationId, userId))) return;
+      socket.to(conversationId).emit('userTyping', { userId });
     });
 
-    socket.on('stopTyping', ({ conversationId, userId: typingUserId }) => {
-      socket.to(conversationId).emit('userStoppedTyping', { userId: typingUserId });
+    socket.on('stopTyping', async ({ conversationId } = {}) => {
+      if (!userId || !(await isConversationMember(conversationId, userId))) return;
+      socket.to(conversationId).emit('userStoppedTyping', { userId });
     });
 
-    // Message status updates
-    socket.on('message:read', async ({ messageId, conversationId, senderId }) => {
-      if (userId) {
-        try {
-          const Message = require('../models/Message');
-          const message = await Message.findByIdAndUpdate(messageId, { status: 'read' });
+    // Message status updates — require auth, valid IDs, conversation membership, and non-self sender
+    socket.on('message:read', async ({ messageId, conversationId, senderId } = {}) => {
+      if (!userId || !mongoose.Types.ObjectId.isValid(messageId) || !mongoose.Types.ObjectId.isValid(conversationId)) {
+        return;
+      }
+      try {
+        if (!(await isConversationMember(conversationId, userId))) return;
+        const Message = require('../models/Message');
+        const message = await Message.findOneAndUpdate(
+          { _id: messageId, conversationId, sender: { $ne: userId } },
+          { status: 'read' },
+          { new: true }
+        );
+        if (!message) return;
 
-          const messageBody = {
-            messageId: messageId.toString(),
-            conversationId: conversationId.toString(),
-            readBy: userId.toString(),
-            clientMessageId: message?.clientMessageId
-          };
+        const messageBody = {
+          messageId: message._id.toString(),
+          conversationId: conversationId.toString(),
+          readBy: userId.toString(),
+          clientMessageId: message.clientMessageId
+        };
 
-          // Emit to sender that their message was read (personal room)
-          const personalRoom = `user:${senderId.toString()}`;
-          const isOnline = onlineUsers.has(senderId.toString());
-          io.to(personalRoom).emit('message:read', messageBody);
-          console.log(`✅ Status READ broadcast to ${personalRoom} (Online: ${isOnline}) for msg: ${messageId}`);
-
-          // Also emit to conversation room (everyone in chat)
-          io.to(conversationId.toString()).emit('message:read', messageBody);
-
-          // Legacy support
-          io.to(conversationId.toString()).emit('messageRead', { messageId: messageId.toString() });
-        } catch (error) {
-          console.error('Error updating message read status via socket:', error);
+        const resolvedSenderId = message.sender?.toString() || senderId?.toString();
+        if (resolvedSenderId) {
+          io.to(`user:${resolvedSenderId}`).emit('message:read', messageBody);
         }
+        io.to(conversationId.toString()).emit('message:read', messageBody);
+        io.to(conversationId.toString()).emit('messageRead', { messageId: message._id.toString() });
+      } catch (error) {
+        console.error('Error updating message read status via socket:', error);
       }
     });
 
-    socket.on('message:delivered', async ({ messageId, conversationId }) => {
+    socket.on('message:delivered', async ({ messageId, conversationId } = {}) => {
+      if (!userId || !mongoose.Types.ObjectId.isValid(messageId) || !mongoose.Types.ObjectId.isValid(conversationId)) {
+        return;
+      }
       try {
+        if (!(await isConversationMember(conversationId, userId))) return;
         const Message = require('../models/Message');
-        // Only update if current status is 'sent' to avoid downgrading from 'read'
+        // Only update if current status is 'sent' and caller is not the sender
         const message = await Message.findOneAndUpdate(
-          { _id: messageId, status: 'sent' },
+          { _id: messageId, conversationId, sender: { $ne: userId }, status: 'sent' },
           { status: 'delivered' },
           { new: true }
         );
@@ -262,23 +288,13 @@ const initSocket = (httpServer) => {
           const senderId = message.sender.toString();
           const msgId = message._id.toString();
           const convId = conversationId.toString();
-          const clientMsgId = message.clientMessageId;
-
-          const messageBody = { messageId: msgId, conversationId: convId, clientMessageId: clientMsgId };
-
+          const messageBody = { messageId: msgId, conversationId: convId, clientMessageId: message.clientMessageId };
           const personalRoom = `user:${senderId}`;
-          const isOnline = onlineUsers.has(senderId);
 
-          // Emit to conversation room
           io.to(convId).emit('message:delivered', messageBody);
-
-          // Legacy support
           io.to(convId).emit('messageDelivered', { messageId: msgId });
-
-          // Emit to sender's personal room
           io.to(personalRoom).emit('message:delivered', messageBody);
           io.to(personalRoom).emit('messageDelivered', { messageId: msgId });
-          console.log(`✅ Status DELIVERED broadcast to ${personalRoom} (Online: ${isOnline}) for msg: ${msgId}`);
         }
       } catch (error) {
         console.error('Error updating message delivered status via socket:', error);
@@ -286,51 +302,73 @@ const initSocket = (httpServer) => {
     });
 
     // Legacy message status events
-    socket.on('markMessageDelivered', async ({ conversationId, messageId }) => {
+    socket.on('markMessageDelivered', async ({ conversationId, messageId } = {}) => {
+      if (!userId || !mongoose.Types.ObjectId.isValid(messageId) || !mongoose.Types.ObjectId.isValid(conversationId)) {
+        return;
+      }
       try {
+        if (!(await isConversationMember(conversationId, userId))) return;
         const Message = require('../models/Message');
-        await Message.findOneAndUpdate(
-          { _id: messageId, status: 'sent' },
+        const updated = await Message.findOneAndUpdate(
+          { _id: messageId, conversationId, sender: { $ne: userId }, status: 'sent' },
           { status: 'delivered' }
         );
-        socket.to(conversationId).emit('messageDelivered', { messageId });
+        if (updated) {
+          socket.to(conversationId).emit('messageDelivered', { messageId });
+        }
       } catch (error) {
         console.error('Error in legacy delivered event:', error);
       }
     });
 
-    socket.on('markMessageRead', async ({ conversationId, messageId }) => {
+    socket.on('markMessageRead', async ({ conversationId, messageId } = {}) => {
+      if (!userId || !mongoose.Types.ObjectId.isValid(messageId) || !mongoose.Types.ObjectId.isValid(conversationId)) {
+        return;
+      }
       try {
+        if (!(await isConversationMember(conversationId, userId))) return;
         const Message = require('../models/Message');
-        await Message.findByIdAndUpdate(messageId, { status: 'read' });
-        socket.to(conversationId).emit('messageRead', { messageId });
+        const updated = await Message.findOneAndUpdate(
+          { _id: messageId, conversationId, sender: { $ne: userId } },
+          { status: 'read' }
+        );
+        if (updated) {
+          socket.to(conversationId).emit('messageRead', { messageId });
+        }
       } catch (error) {
         console.error('Error in legacy read event:', error);
       }
     });
 
     // Notification read
-    socket.on('notification:read', ({ notificationId }) => {
+    socket.on('notification:read', ({ notificationId } = {}) => {
+      if (!userId) return;
       console.log(`📬 Notification ${notificationId} read by ${userId}`);
     });
 
     // Get online status for specific users
-    socket.on('users:getOnlineStatus', ({ userIds }, callback) => {
+    socket.on('users:getOnlineStatus', ({ userIds } = {}, callback) => {
+      if (!userId || !Array.isArray(userIds)) {
+        if (typeof callback === 'function') callback({});
+        return;
+      }
       const onlineStatus = {};
-      userIds.forEach(id => {
-        onlineStatus[id] = onlineUsers.has(id);
+      userIds.slice(0, 100).forEach(id => {
+        if (typeof id === 'string') {
+          onlineStatus[id] = onlineUsers.has(id);
+        }
       });
-      if (callback) callback(onlineStatus);
+      if (typeof callback === 'function') callback(onlineStatus);
     });
 
     // Handle user going offline
     socket.on('disconnect', () => {
       console.log(`❌ Socket disconnected: ${socket.id}${userId ? ` (User: ${userId})` : ''}`);
+      rateLimits.delete(socket.id);
 
       if (userId) {
         onlineUsers.delete(userId);
         userSockets.delete(socket.id);
-        rateLimits.delete(socket.id);
 
         // Broadcast user offline status
         socket.broadcast.emit('user:offline', { userId });

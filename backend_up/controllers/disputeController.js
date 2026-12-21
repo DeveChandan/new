@@ -1,4 +1,6 @@
+const mongoose = require('mongoose');
 const Dispute = require('../models/Dispute');
+const Job = require('../models/Job');
 const { User } = require('../models/User');
 const notificationService = require('../services/notificationService');
 
@@ -6,21 +8,53 @@ const createDispute = async (req, res) => {
   const { job, reportedUser, reason } = req.body;
   const reportedBy = req.user._id;
 
+  if (!mongoose.Types.ObjectId.isValid(job) || !mongoose.Types.ObjectId.isValid(reportedUser)) {
+    return res.status(400).json({ message: 'Valid job and reportedUser IDs are required' });
+  }
+  if (typeof reason !== 'string' || !reason.trim()) {
+    return res.status(400).json({ message: 'Dispute reason is required' });
+  }
+  if (reportedUser.toString() === reportedBy.toString()) {
+    return res.status(400).json({ message: 'You cannot file a dispute against yourself' });
+  }
+
   try {
+    const [jobDoc, reportedUserDoc] = await Promise.all([
+      Job.findById(job).select('employer workers assignedWorker title'),
+      User.findById(reportedUser).select('role')
+    ]);
+
+    if (!jobDoc) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+    if (!reportedUserDoc) {
+      return res.status(404).json({ message: 'Reported user not found' });
+    }
+
+    const participantIds = new Set([
+      jobDoc.employer?.toString(),
+      jobDoc.assignedWorker?.toString(),
+      ...(Array.isArray(jobDoc.workers) ? jobDoc.workers.map((w) => (w?.workerId?._id || w?.workerId || w)?.toString()) : [])
+    ].filter(Boolean));
+
+    if (!participantIds.has(reportedBy.toString()) || !participantIds.has(reportedUser.toString())) {
+      return res.status(403).json({ message: 'Both users must be participants in this job' });
+    }
+
     const dispute = await Dispute.create({
       job,
       reportedBy,
       reportedUser,
-      reason,
+      reason: reason.trim(),
     });
 
     // Notify the reported user
     await notificationService.createAndSend({
       userId: reportedUser,
-      userRole: 'worker', // Assuming reported user is a worker, might need to fetch role
+      userRole: reportedUserDoc.role,
       type: 'dispute_opened',
       title: 'A Dispute Has Been Opened',
-      message: `A dispute has been opened by ${req.user.name} regarding job ID: ${job}.`,
+      message: `A dispute has been opened by ${req.user.name} regarding job: ${jobDoc.title || job}.`,
       relatedId: dispute._id,
       relatedModel: 'Dispute',
       actionUrl: `/disputes/${dispute._id}`
@@ -45,10 +79,15 @@ const createDispute = async (req, res) => {
 
 const getDisputes = async (req, res) => {
   try {
-    const disputes = await Dispute.find({})
+    const filter = req.user.role === 'admin'
+      ? {}
+      : { $or: [{ reportedBy: req.user._id }, { reportedUser: req.user._id }] };
+    const disputes = await Dispute.find(filter)
       .populate('job', 'title')
       .populate('reportedBy', 'name')
-      .populate('reportedUser', 'name');
+      .populate('reportedUser', 'name')
+      .sort({ createdAt: -1 })
+      .limit(100);
     res.json(disputes);
   } catch (error) {
     res.status(500).json({ message: 'Server Error' });

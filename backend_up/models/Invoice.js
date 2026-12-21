@@ -89,4 +89,7 @@ invoiceSchema.pre('save', async function (next) {
 
 const Invoice = mongoose.model('Invoice', invoiceSchema);
 
+invoiceSchema.index({ employer: 1, createdAt: -1 });
+invoiceSchema.index({ subscription: 1 });
+
 module.exports = Invoice;

@@ -72,7 +72,10 @@ export function WorklogAccessModal({ isOpen, onClose, onSuccess }: WorklogAccess
                 </DialogHeader>
 
                 <div className="grid gap-4 py-4">
-                    <div className="flex items-center justify-between p-4 border rounded-xl bg-orange-50/50 border-orange-100 hover:border-orange-200 transition-colors cursor-pointer dark:bg-orange-950/20 dark:border-orange-900/40" onClick={handlePurchaseAddon}>
+                    <div
+                        className={`flex items-center justify-between p-4 border rounded-xl bg-orange-50/50 border-orange-100 hover:border-orange-200 transition-colors dark:bg-orange-950/20 dark:border-orange-900/40 ${purchasing ? "opacity-75 cursor-not-allowed" : "cursor-pointer"}`}
+                        onClick={() => { if (!purchasing) handlePurchaseAddon(); }}
+                    >
                         <div className="space-y-1">
                             <p className="font-semibold text-orange-900 dark:text-orange-300">Buy 30-Day Pass</p>
                             <p className="text-xs text-orange-700 dark:text-orange-400">Unlock live logs & route history</p>

@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/navigation';
 import { ChangeEvent, useTransition } from 'react';
+import { isUntranslatedPath, setGoogleTranslateCookie } from '@/components/AutoPageTranslate';
 
 export default function LanguageSwitcher() {
     const t = useTranslations('LocaleSwitcher');
@@ -13,16 +14,32 @@ export default function LanguageSwitcher() {
 
     const onSelectChange = (e: ChangeEvent<HTMLSelectElement>) => {
         const nextLocale = e.target.value;
+        if (nextLocale === locale) return;
+
+        const isUntranslated = isUntranslatedPath(pathname);
+        const isDomTranslated =
+            typeof document !== 'undefined' &&
+            (document.documentElement.classList.contains('translated-ltr') ||
+                document.documentElement.classList.contains('translated-rtl'));
+
+        if (isUntranslated || isDomTranslated) {
+            setGoogleTranslateCookie(isUntranslated && nextLocale !== 'en' ? nextLocale : 'en');
+            const targetPath = pathname === '/' ? '' : pathname;
+            const search = typeof window !== 'undefined' ? window.location.search : '';
+            window.location.assign(`/${nextLocale}${targetPath}${search}`);
+            return;
+        }
+
         startTransition(() => {
             router.replace(pathname, { locale: nextLocale });
         });
     };
 
     return (
-        <label className="relative inline-flex items-center text-foreground">
+        <label className="relative inline-flex items-center text-foreground notranslate" translate="no">
             <p className="sr-only">{t('label')}</p>
             <select
-                defaultValue={locale}
+                value={locale}
                 className="appearance-none bg-card hover:bg-accent/70 text-foreground border border-border/70 hover:border-border text-xs sm:text-sm font-medium py-1.5 sm:py-2 pl-3 pr-7 sm:pr-8 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
                 onChange={onSelectChange}
                 disabled={isPending}

@@ -82,11 +82,24 @@ const fulfillPaymentSuccess = async ({ orderId, txnId, bankTxnId, paymentMethod,
  */
 exports.initiateWithPaytm = async (req, res) => {
     try {
-        const { orderId, customerId, email, phone, planId, platform } = req.body;
+        const { orderId, email, phone, planId, platform } = req.body;
         let { amount } = req.body;
+        // Security: always bind payment initiation to the authenticated user, ignoring client-supplied customerId
+        const customerId = req.user._id.toString();
+        const trimmedOrderId = typeof orderId === 'string' ? orderId.trim() : '';
 
-        if (!orderId || !customerId || !planId) {
-            return res.status(400).json({ success: false, message: 'Missing required fields' });
+        if (!trimmedOrderId || !/^[A-Za-z0-9_-]{4,50}$/.test(trimmedOrderId) || !planId) {
+            return res.status(400).json({ success: false, message: 'Invalid or missing orderId or planId' });
+        }
+
+        const existingOrder = await Payment.findOne({ orderId: trimmedOrderId }).select('user status');
+        if (existingOrder) {
+            if (existingOrder.user.toString() !== customerId) {
+                return res.status(403).json({ success: false, message: 'Order ID belongs to another account' });
+            }
+            if (existingOrder.status === 'success') {
+                return res.status(409).json({ success: false, message: 'Order ID has already been fulfilled' });
+            }
         }
 
         // --- Server-side Dynamic Price Recalculation ---
@@ -114,16 +127,16 @@ exports.initiateWithPaytm = async (req, res) => {
             requestType: "Payment",
             mid: MID,
             websiteName: WEBSITE,
-            orderId: orderId.toString().trim(),
+            orderId: trimmedOrderId,
             callbackUrl: (process.env.PAYTM_CALLBACK_URL && process.env.PAYTM_CALLBACK_URL.trim().endsWith('=')
-                ? process.env.PAYTM_CALLBACK_URL.trim() + orderId.toString().trim()
-                : (process.env.PAYTM_CALLBACK_URL ? process.env.PAYTM_CALLBACK_URL.trim() + `?ORDER_ID=${orderId}` : "")),
+                ? process.env.PAYTM_CALLBACK_URL.trim() + trimmedOrderId
+                : (process.env.PAYTM_CALLBACK_URL ? process.env.PAYTM_CALLBACK_URL.trim() + `?ORDER_ID=${encodeURIComponent(trimmedOrderId)}` : "")),
             txnAmount: {
                 value: parseFloat(amount).toFixed(2),
                 currency: "INR",
             },
             userInfo: {
-                custId: customerId.toString().trim(),
+                custId: customerId,
                 mobile: phone ? phone.toString().trim() : "",
                 email: email ? email.toString().trim() : "",
             },
@@ -142,7 +155,7 @@ exports.initiateWithPaytm = async (req, res) => {
             checksum = await PaytmChecksum.generateSignature(bodyString, MKEY);
         } catch (checksumError) {
             console.error('Checksum Generation Error:', checksumError);
-            return res.status(500).json({ success: false, message: 'Failed to generate payment signature', error: checksumError.message });
+            return res.status(500).json({ success: false, message: 'Failed to generate payment signature' });
         }
 
         paytmParams.head = { signature: checksum };
@@ -151,8 +164,9 @@ exports.initiateWithPaytm = async (req, res) => {
         const options = {
             hostname: WEBSITE === 'WEBSTAGING' ? 'securestage.paytmpayments.com' : 'secure.paytmpayments.com',
             port: 443,
-            path: `/theia/api/v1/initiateTransaction?mid=${MID}&orderId=${orderId}`,
+            path: `/theia/api/v1/initiateTransaction?mid=${encodeURIComponent(MID)}&orderId=${encodeURIComponent(trimmedOrderId)}`,
             method: 'POST',
+            timeout: 10000,
             headers: {
                 'Content-Type': 'application/json',
                 'Content-Length': Buffer.byteLength(post_data),
@@ -161,25 +175,28 @@ exports.initiateWithPaytm = async (req, res) => {
         };
 
         let response = "";
+        let responded = false;
         const post_req = https.request(options, (post_res) => {
             post_res.on('data', (chunk) => { response += chunk; });
             post_res.on('end', async () => {
+                if (responded) return;
                 let resData;
                 try {
                     resData = JSON.parse(response);
                 } catch (parseError) {
-                    console.error('Paytm Response Parse Error:', response);
-                    return res.status(500).json({ success: false, message: 'Invalid response from Paytm', raw: response });
+                    responded = true;
+                    console.error('Paytm Response Parse Error:', parseError.message);
+                    return res.status(502).json({ success: false, message: 'Invalid response from Paytm' });
                 }
 
                 if (resData.body && resData.body.resultInfo && resData.body.resultInfo.resultStatus === 'S') {
                     // Create pending payment record in DB
                     try {
                         await Payment.findOneAndUpdate(
-                            { orderId: orderId },
+                            { orderId: trimmedOrderId, user: customerId, status: { $ne: 'success' } },
                             {
                                 user: customerId,
-                                orderId: orderId,
+                                orderId: trimmedOrderId,
                                 amount: parseFloat(amount),
                                 planId: planId,
                                 platform: platform || 'mobile',
@@ -191,6 +208,7 @@ exports.initiateWithPaytm = async (req, res) => {
                         console.error('Database Error creating payment record:', dbError);
                     }
 
+                    responded = true;
                     res.status(200).json({
                         success: true,
                         txnToken: resData.body.txnToken,
@@ -199,19 +217,25 @@ exports.initiateWithPaytm = async (req, res) => {
                         host: WEBSITE === 'WEBSTAGING' ? 'securestage.paytmpayments.com' : 'secure.paytmpayments.com'
                     });
                 } else {
+                    responded = true;
                     console.error('Paytm Initiation Failed:', resData.body?.resultInfo);
-                    res.status(500).json({
+                    res.status(502).json({
                         success: false,
-                        message: 'Paytm initiation failed',
-                        details: resData.body ? resData.body.resultInfo : resData
+                        message: 'Paytm initiation failed'
                     });
                 }
             });
         });
 
+        post_req.setTimeout(10000, () => {
+            post_req.destroy(new Error('Paytm request timed out'));
+        });
+
         post_req.on('error', (e) => {
-            console.error('Paytm Request Error:', e);
-            res.status(500).json({ success: false, message: 'Failed to connect to Paytm', error: e.message });
+            if (responded) return;
+            responded = true;
+            console.error('Paytm Request Error:', e.message);
+            res.status(504).json({ success: false, message: 'Failed to connect to Paytm' });
         });
 
         post_req.write(post_data);
@@ -219,7 +243,9 @@ exports.initiateWithPaytm = async (req, res) => {
 
     } catch (error) {
         console.error('Paytm Initiate Error:', error);
-        res.status(500).json({ success: false, message: 'Internal server error' });
+        if (!res.headersSent) {
+            res.status(500).json({ success: false, message: 'Internal server error' });
+        }
     }
 };
 
@@ -345,11 +371,20 @@ exports.handlePaytmCallback = async (req, res) => {
             }
         }
 
+        const safeOrderId = typeof orderId === 'string' ? orderId.replace(/[^A-Za-z0-9_-]/g, '') : '';
+        const safeTxnId = typeof txnId === 'string' ? txnId.replace(/[^A-Za-z0-9_-]/g, '') : '';
+        const escapeHtml = (str) => String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#x27;');
+
         // Determine Redirect URL based on platform
         let redirectUrl;
         let extractedLocale = 'en';
-        if (orderId && orderId.startsWith('SS-') && orderId.includes('-WEB-')) {
-            const parts = orderId.split('-');
+        if (safeOrderId && safeOrderId.startsWith('SS-') && safeOrderId.includes('-WEB-')) {
+            const parts = safeOrderId.split('-');
             if (parts.length >= 2) {
                 const potentialLocale = parts[1].toLowerCase();
                 if (['en', 'hi', 'bn', 'te', 'ta', 'mr', 'gu', 'kn', 'ml', 'pa', 'or', 'as'].includes(potentialLocale)) {
@@ -359,12 +394,15 @@ exports.handlePaytmCallback = async (req, res) => {
         }
 
         if (payment && payment.platform === 'web') {
-            const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-            redirectUrl = `${frontendUrl}/${extractedLocale}/subscriptions/status?status=${status}&orderId=${orderId}&txnId=${txnId || ''}&plan=${payment.planId || ''}`;
+            const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+            redirectUrl = `${frontendUrl}/${extractedLocale}/subscriptions/status?status=${encodeURIComponent(status)}&orderId=${encodeURIComponent(safeOrderId)}&txnId=${encodeURIComponent(safeTxnId)}&plan=${encodeURIComponent(payment.planId || '')}`;
         } else {
             // Mobile App Deep Link
-            redirectUrl = `shramiksevaapp://payment-status?status=${status}&orderId=${orderId}&txnId=${txnId || ''}`;
+            redirectUrl = `shramiksevaapp://payment-status?status=${encodeURIComponent(status)}&orderId=${encodeURIComponent(safeOrderId)}&txnId=${encodeURIComponent(safeTxnId)}`;
         }
+
+        const safeHref = escapeHtml(redirectUrl);
+        const safeJsRedirect = JSON.stringify(redirectUrl).replace(/</g, '\\u003c');
 
         res.send(`
             <!DOCTYPE html>
@@ -384,11 +422,11 @@ exports.handlePaytmCallback = async (req, res) => {
                     <div class="card">
                         <h1>Payment ${status === 'success' ? 'Successful' : 'Failed'}</h1>
                         <p>Redirecting you back to Shramik Seva...</p>
-                        <a href="${redirectUrl}" class="btn">Return Now</a>
+                        <a href="${safeHref}" class="btn">Return Now</a>
                     </div>
                     <script>
                         setTimeout(function() {
-                            window.location.href = "${redirectUrl}";
+                            window.location.href = ${safeJsRedirect};
                         }, 800);
                     </script>
                 </body>
@@ -501,6 +539,11 @@ exports.getPaymentStatus = async (req, res) => {
         let payment = await Payment.findOne({ orderId: orderId });
 
         if (!payment) {
+            return res.status(404).json({ success: false, message: 'Payment not found' });
+        }
+
+        const isOwner = payment.user && payment.user.toString() === req.user._id.toString();
+        if (!isOwner && req.user.role !== 'admin') {
             return res.status(404).json({ success: false, message: 'Payment not found' });
         }
 

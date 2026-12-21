@@ -15,27 +15,15 @@ export interface AuthUser {
   profilePicture?: string
 }
 
-export function setAuthToken(token: string) {
+export function setAuthToken(_token: string) {
+  // Authentication tokens are stored in HttpOnly cookies by the backend.
+  // Avoid persisting bearer tokens in localStorage where scripts could read them.
   if (typeof window !== "undefined") {
-    if (token && token !== "null" && token !== "undefined") {
-      localStorage.setItem("auth_token", token)
-    } else {
-      localStorage.removeItem("auth_token")
-    }
+    localStorage.removeItem("auth_token")
   }
 }
 
 export function getAuthToken(): string | null {
-  if (typeof window !== "undefined") {
-    const directToken = localStorage.getItem("auth_token")
-    if (directToken && directToken !== "null" && directToken !== "undefined") {
-      return directToken
-    }
-    const user = getUser()
-    if (user?.token && user.token !== "null" && user.token !== "undefined") {
-      return user.token
-    }
-  }
   return null
 }
 
@@ -49,10 +37,9 @@ export function clearAuthToken() {
 
 export function setUser(user: AuthUser) {
   if (typeof window !== "undefined") {
-    localStorage.setItem("user", JSON.stringify(user))
-    if (user?.token && user.token !== "null" && user.token !== "undefined") {
-      localStorage.setItem("auth_token", user.token)
-    }
+    const { token: _ignoredToken, ...safeUser } = (user || {}) as Partial<AuthUser>
+    localStorage.setItem("user", JSON.stringify(safeUser))
+    localStorage.removeItem("auth_token")
     window.dispatchEvent(new Event("auth-changed"))
   }
 }

@@ -18,9 +18,9 @@ interface PublicNavbarProps {
   logoHref?: string
 }
 
-export default function PublicNavbar({ 
-  showBack = false, 
-  backHref, 
+export default function PublicNavbar({
+  showBack = false,
+  backHref,
   backText = "Back",
   isHomePage = false,
   logoHref = "/"
@@ -56,14 +56,14 @@ export default function PublicNavbar({
   const dashboardHref = currentUser?.role === "employer"
     ? "/dashboard/employer"
     : currentUser?.role === "worker"
-    ? "/dashboard/worker"
-    : currentUser?.role === "admin"
-    ? "/admin"
-    : "/dashboard"
+      ? "/dashboard/worker"
+      : currentUser?.role === "admin"
+        ? "/admin/dashboard"
+        : "/dashboard"
 
   return (
     <>
-      <nav className="sticky top-0 left-0 w-full bg-background/95 backdrop-blur-xl border-b border-border/80 shadow-xs z-50 transition-colors">
+      <nav className="sticky top-0 left-0 w-full bg-background/95 backdrop-blur-xl border-b border-border/80 shadow-xs z-50 transition-colors notranslate" translate="no">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
           <Link href={logoHref} className="flex items-center gap-2 group">
             <img src="/logo.png" alt="Shramik Seva" className="w-10 h-10 object-contain drop-shadow-sm group-hover:scale-105 transition-transform" />
@@ -120,21 +120,21 @@ export default function PublicNavbar({
               </>
             ) : showBack ? (
               <div className="flex items-center gap-2 sm:gap-4">
-                 <LanguageSwitcher />
-                 <ThemeToggle />
-                 <Button 
-                    variant="ghost" 
-                    className="gap-2 px-2.5 sm:px-4" 
-                    onClick={() => backHref ? router.push(backHref) : router.back()}
-                  >
-                    <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">{backText}</span>
-                  </Button>
+                <LanguageSwitcher />
+                <ThemeToggle />
+                <Button
+                  variant="ghost"
+                  className="gap-2 px-2.5 sm:px-4"
+                  onClick={() => backHref ? router.push(backHref) : router.back()}
+                >
+                  <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">{backText}</span>
+                </Button>
               </div>
             ) : (
-                <div className="flex items-center gap-2">
-                    <LanguageSwitcher />
-                    <ThemeToggle />
-                </div>
+              <div className="flex items-center gap-2">
+                <LanguageSwitcher />
+                <ThemeToggle />
+              </div>
             )}
           </div>
         </div>

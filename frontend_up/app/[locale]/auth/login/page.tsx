@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { apiClient } from "@/lib/api"
 import { setAuthToken, setUser } from "@/lib/auth"
+import { getSafeRedirectPath } from "@/lib/utils"
 import { useAuth } from "@/hooks/use-auth"
 import { ArrowRight, Loader2, Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
@@ -115,10 +116,8 @@ export default function LoginPage() {
 
       toast.success(tCommon('messages.loginSuccess'))
 
-      toast.success(tCommon('messages.loginSuccess'))
-
       if (returnUrl) {
-        router.push(returnUrl)
+        router.push(getSafeRedirectPath(returnUrl))
       } else if (response.role === "admin") {
         router.push("/admin/dashboard")
       } else if (response.role === "employer") {
@@ -151,7 +150,7 @@ export default function LoginPage() {
       setUser(response)
       toast.success(tCommon('messages.loginSuccess'))
       if (returnUrl) {
-        router.push(returnUrl)
+        router.push(getSafeRedirectPath(returnUrl))
       } else if (response.role === "admin") {
         router.push("/admin/dashboard")
       } else if (response.role === "employer") {

@@ -207,7 +207,21 @@ const createAnnouncement = async (req, res) => {
 const updateAnnouncement = async (req, res) => {
     try {
         const { id } = req.params;
-        const announcement = await Announcement.findByIdAndUpdate(id, req.body, { new: true });
+        const { title, message, type, targetAudience, platform, isActive, isDismissible, actionUrl, actionLabel, startDate, endDate } = req.body || {};
+        const updates = {};
+        if (title !== undefined) updates.title = title;
+        if (message !== undefined) updates.message = message;
+        if (type !== undefined) updates.type = type;
+        if (targetAudience !== undefined) updates.targetAudience = targetAudience;
+        if (platform !== undefined) updates.platform = platform;
+        if (isActive !== undefined) updates.isActive = isActive;
+        if (isDismissible !== undefined) updates.isDismissible = isDismissible;
+        if (actionUrl !== undefined) updates.actionUrl = actionUrl;
+        if (actionLabel !== undefined) updates.actionLabel = actionLabel;
+        if (startDate !== undefined) updates.startDate = startDate;
+        if (endDate !== undefined) updates.endDate = endDate;
+
+        const announcement = await Announcement.findByIdAndUpdate(id, updates, { new: true, runValidators: true });
 
         if (!announcement) {
             return res.status(404).json({ success: false, message: 'Announcement not found' });

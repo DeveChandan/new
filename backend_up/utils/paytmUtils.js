@@ -91,38 +91,52 @@ const queryPaytmStatus = async (orderId) => {
 
     return new Promise((resolve, reject) => {
         let response = "";
-        const post_req = https.request(options, (post_res) => {
+        let settled = false;
+        const fail = (err) => {
+            if (!settled) {
+                settled = true;
+                reject(err);
+            }
+        };
+
+        const post_req = https.request({ ...options, timeout: 10000 }, (post_res) => {
             post_res.on('data', (chunk) => { response += chunk; });
             post_res.on('end', () => {
+                if (settled) return;
                 try {
                     const resData = JSON.parse(response);
                     
                     // Security Signature Check
                     if (!resData.head || !resData.head.signature) {
-                        return reject(new Error("Missing Paytm security signature in response head"));
+                        return fail(new Error("Missing Paytm security signature in response head"));
                     }
 
                     // Capture the exact, un-parsed raw chunk string for body straight out of the HTTP stream
                     const rawBodyString = extractRawBody(response);
                     if (!rawBodyString) {
-                        return reject(new Error("Failed to extract raw body string from Paytm response"));
+                        return fail(new Error("Failed to extract raw body string from Paytm response"));
                     }
 
                     const isSignatureValid = PaytmChecksum.verifySignature(rawBodyString, mkey, resData.head.signature);
                     
                     if (!isSignatureValid) {
-                        return reject(new Error("Paytm response signature verification failed. Possible payload tampering."));
+                        return fail(new Error("Paytm response signature verification failed. Possible payload tampering."));
                     }
 
+                    settled = true;
                     resolve(resData);
                 } catch (parseError) {
-                    reject(new Error(`Failed to parse Paytm response: ${response}. Error: ${parseError.message}`));
+                    fail(new Error(`Failed to parse Paytm status response: ${parseError.message}`));
                 }
             });
         });
 
+        post_req.setTimeout(10000, () => {
+            post_req.destroy(new Error('Paytm status request timed out'));
+        });
+
         post_req.on('error', (e) => {
-            reject(e);
+            fail(e);
         });
 
         post_req.write(post_data);
@@ -170,19 +184,33 @@ const applyPaytmRefund = async ({ orderId, txnId, refId, refundAmount }) => {
 
     return new Promise((resolve, reject) => {
         let response = '';
-        const post_req = https.request(options, (post_res) => {
+        let settled = false;
+        const fail = (err) => {
+            if (!settled) {
+                settled = true;
+                reject(err);
+            }
+        };
+
+        const post_req = https.request({ ...options, timeout: 10000 }, (post_res) => {
             post_res.on('data', (chunk) => { response += chunk; });
             post_res.on('end', () => {
+                if (settled) return;
                 try {
                     const resData = JSON.parse(response);
+                    settled = true;
                     resolve(resData);
                 } catch (err) {
-                    reject(new Error(`Paytm refund parse error: ${response}`));
+                    fail(new Error(`Paytm refund parse error: ${err.message}`));
                 }
             });
         });
 
-        post_req.on('error', (e) => reject(e));
+        post_req.setTimeout(10000, () => {
+            post_req.destroy(new Error('Paytm refund request timed out'));
+        });
+
+        post_req.on('error', (e) => fail(e));
         post_req.write(post_data);
         post_req.end();
     });

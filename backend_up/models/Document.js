@@ -35,6 +35,9 @@ const documentSchema = new mongoose.Schema(
   }
 );
 
+documentSchema.index({ user: 1, status: 1 });
+documentSchema.index({ status: 1, createdAt: -1 });
+
 const Document = mongoose.model('Document', documentSchema);
 
 module.exports = Document;

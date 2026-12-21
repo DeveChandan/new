@@ -66,18 +66,19 @@ export default function AdminRatingsPage() {
     )
   }
 
-  if (error) {
-    return (
-      <div className="p-4 rounded-lg bg-destructive/20 border border-destructive/50 text-sm text-destructive">
-        {error}
-      </div>
-    )
-  }
-
   return (
     <div className="space-y-8">
       <h1 className="text-4xl font-bold text-foreground">{t('title')}</h1>
       <p className="text-muted-foreground">{t('subtitle')}</p>
+
+      {error && (
+        <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-destructive/20 border border-destructive/50 text-sm text-destructive">
+          <span>{error}</span>
+          <Button variant="outline" size="sm" onClick={fetchRatings}>
+            Retry
+          </Button>
+        </div>
+      )}
 
       <Card className="bg-card/80 border-border/50 backdrop-blur-lg">
         <CardHeader>

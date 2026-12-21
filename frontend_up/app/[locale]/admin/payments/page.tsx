@@ -214,13 +214,13 @@ export default function AdminPaymentsPage() {
                     <TableRow key={invoice._id} className="hover:bg-muted/50">
                       <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
                       <TableCell>
-                        <div className="text-sm font-medium">{invoice.employer.name}</div>
-                        <div className="text-sm text-muted-foreground">{invoice.employer.email}</div>
+                        <div className="text-sm font-medium">{invoice.employer?.name || tCommon('na')}</div>
+                        <div className="text-sm text-muted-foreground">{invoice.employer?.email || ''}</div>
                       </TableCell>
                       <TableCell className="capitalize">
                         {invoice.subscription?.planType || tCommon('na')}
                       </TableCell>
-                      <TableCell className="font-semibold">₹{invoice.totalAmount.toFixed(2)}</TableCell>
+                      <TableCell className="font-semibold">₹{(invoice.totalAmount ?? 0).toFixed(2)}</TableCell>
                       <TableCell>{new Date(invoice.subscription?.endDate || invoice.dueDate).toLocaleDateString()}</TableCell>
                       <TableCell>
                         <select

@@ -22,6 +22,7 @@ export default function AllApplicantsPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [applications, setApplications] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [processingId, setProcessingId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [activeTab, setActiveTab] = useState("candidate-applications")
 
@@ -50,23 +51,33 @@ export default function AllApplicantsPage() {
   }, [user, authLoading, router])
 
   const handleHireWorker = async (jobId: string, workerId: string) => {
+    const actionKey = `${jobId}:${workerId}`;
+    if (processingId === actionKey) return;
     if (window.confirm(t('alerts.confirmHire'))) {
+      setProcessingId(actionKey);
       try {
         await apiClient.hireWorkerForJob(jobId, workerId);
         fetchAllApplications(); // Re-fetch data to update UI
       } catch (err: any) {
         setError(err.message || tApps('errorHire'));
+      } finally {
+        setProcessingId(null);
       }
     }
   };
 
   const handleRejectApplicant = async (jobId: string, applicantId: string) => {
+    const actionKey = `${jobId}:${applicantId}`;
+    if (processingId === actionKey) return;
     if (window.confirm(t('alerts.confirmReject'))) {
+      setProcessingId(actionKey);
       try {
         await apiClient.rejectApplicant(jobId, applicantId);
         fetchAllApplications(); // Re-fetch data to update UI
       } catch (err: any) {
         setError(err.message || tApps('errorReject'));
+      } finally {
+        setProcessingId(null);
       }
     }
   };
@@ -201,6 +212,7 @@ export default function AllApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleRejectApplicant(application.job._id, application.worker._id)}
                                 className="rounded-full"
+                                disabled={processingId === `${application.job._id}:${application.worker._id}`}
                               >
                                 {tCommon('buttons.reject')}
                               </Button>
@@ -209,7 +221,7 @@ export default function AllApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleHireWorker(application.job._id, application.worker._id)}
                                 className="rounded-full"
-                                disabled={application.worker?.availability === 'unavailable'}
+                                disabled={application.worker?.availability === 'unavailable' || processingId === `${application.job._id}:${application.worker._id}`}
                               >
                                 {tCommon('buttons.hire')}
                               </Button>
@@ -316,6 +328,7 @@ export default function AllApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleRejectApplicant(application.job._id, application.worker._id)}
                                 className="rounded-full"
+                                disabled={processingId === `${application.job._id}:${application.worker._id}`}
                               >
                                 {tCommon('buttons.reject')}
                               </Button>
@@ -324,7 +337,7 @@ export default function AllApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleHireWorker(application.job._id, application.worker._id)}
                                 className="rounded-full"
-                                disabled={application.worker?.availability === 'unavailable'}
+                                disabled={application.worker?.availability === 'unavailable' || processingId === `${application.job._id}:${application.worker._id}`}
                               >
                                 {tCommon('buttons.hire')}
                               </Button>

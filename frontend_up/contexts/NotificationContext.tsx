@@ -169,8 +169,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
         newSocket.on('connect', () => {
             console.log('✅ Global Socket connected:', newSocket.id);
-            // Join user's personal room with the correct prefix matching backend
-            newSocket.emit('joinUserRoom', `user:${user._id}`);
+            newSocket.emit('joinUserRoom', user._id);
         });
 
         newSocket.on('disconnect', () => {

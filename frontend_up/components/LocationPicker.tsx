@@ -7,6 +7,7 @@ import L, { Map as LeafletMap, LatLngLiteral } from "leaflet"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
+import { calculateDistance } from "@/lib/utils"
 import { Search, MapPin, Loader2, X } from "lucide-react"
 
 interface LocationPickerProps {
@@ -51,10 +52,9 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     setSearchQuery(initialAddress)
   }, [initialAddress, initialLatitude, initialLongitude])
 
-  const handleMapClick = useCallback(
-    async (e: L.LeafletMouseEvent) => {
+  const reverseGeocodeCoords = useCallback(
+    async (lat: number, lng: number) => {
       if (disabled) return
-      const { lat, lng } = e.latlng
       setPosition({ lat, lng })
       try {
         const response = await fetch(
@@ -72,42 +72,22 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
       }
     },
     [onLocationChange, disabled]
+  )
+
+  const handleMapClick = useCallback(
+    (e: L.LeafletMouseEvent) => {
+      reverseGeocodeCoords(e.latlng.lat, e.latlng.lng)
+    },
+    [reverseGeocodeCoords]
   )
 
   const handleMarkerDragEnd = useCallback(
-    async (e: L.LeafletEvent) => {
-      if (disabled) return
+    (e: L.LeafletEvent) => {
       const { lat, lng } = e.target.getLatLng()
-      setPosition({ lat, lng })
-      try {
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
-        )
-        const data = await response.json()
-        const newAddress = data.display_name || `${lat}, ${lng}`
-        setAddress(newAddress)
-        onLocationChange({ address: newAddress, latitude: lat, longitude: lng })
-      } catch (error) {
-        console.error("Error during reverse geocoding:", error)
-        const newAddress = `${lat}, ${lng}`
-        setAddress(newAddress)
-        onLocationChange({ address: newAddress, latitude: lat, longitude: lng })
-      }
+      reverseGeocodeCoords(lat, lng)
     },
-    [onLocationChange, disabled]
+    [reverseGeocodeCoords]
   )
-
-  const calculateDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371; // Earth's radius in km
-    const dLat = (lat2 - lat1) * (Math.PI / 180);
-    const dLon = (lon2 - lon1) * (Math.PI / 180);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return Math.round(R * c * 10) / 10;
-  };
 
   const handleQueryChange = (val: string) => {
     setSearchQuery(val);
@@ -170,7 +150,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
               let distanceKm: number | null = null;
               let distanceText = "";
               if (position?.lat && position?.lng) {
-                distanceKm = calculateDistanceKm(position.lat, position.lng, lat, lon);
+                distanceKm = calculateDistance(position.lat, position.lng, lat, lon);
                 distanceText = distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm} km`;
               }
 

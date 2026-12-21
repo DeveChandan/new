@@ -9,6 +9,9 @@ class EmailService {
       host: process.env.SMTP_HOST || 'smtp.gmail.com',
       port: parseInt(process.env.SMTP_PORT) || 587,
       secure: false, // true for 465, false for other ports
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS,
@@ -319,8 +322,11 @@ class EmailService {
 
     try {
       if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-        console.log(`[Development/Fallback Email OTP] To: ${to} | Code: ${otp}`);
-        return { success: true, development: true };
+        if (process.env.NODE_ENV === 'development') {
+          console.log(`[DEV ONLY] Email OTP generated for ${to}: ${otp}`);
+          return { success: true, development: true };
+        }
+        throw new Error('SMTP credentials not configured');
       }
       const info = await this.transporter.sendMail(mailOptions);
       console.log('OTP email dispatched:', info.messageId);

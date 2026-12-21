@@ -23,6 +23,7 @@ export default function AdminEditSubscriptionPage() {
   const [plan, setPlan] = useState("")
   const [endDate, setEndDate] = useState("")
   const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export default function AdminEditSubscriptionPage() {
           setLoading(true)
           const sub = await apiClient.getSubscriptionById(id as string) as any
           setSubscription(sub)
-          setPlan(sub.plan)
+          setPlan(sub.planType || sub.plan || "")
           setEndDate(new Date(sub.endDate).toISOString().split("T")[0])
         } catch (err: any) {
           setError(err.message || t('errors.loadFailed'))
@@ -46,6 +47,8 @@ export default function AdminEditSubscriptionPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
     try {
       await apiClient.updateSubscription(id as string, { plan, endDate })
       toast.success(tCommon('messages.success'), {
@@ -57,6 +60,8 @@ export default function AdminEditSubscriptionPage() {
       toast.error(tCommon('messages.error'), {
         description: t('errors.updateFailed'),
       })
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -110,12 +115,13 @@ export default function AdminEditSubscriptionPage() {
             </div>
 
             <div className="flex gap-4 pt-4">
-              <Button type="submit" className="flex-1 shadow-md hover:shadow-lg transition-all">
-                {tCommon('buttons.save')}
+              <Button type="submit" disabled={submitting} className="flex-1 shadow-md hover:shadow-lg transition-all">
+                {submitting ? tCommon('messages.loading') : tCommon('buttons.save')}
               </Button>
               <Button
                 type="button"
                 variant="outline"
+                disabled={submitting}
                 className="flex-1"
                 onClick={() => router.push("/admin/subscriptions")}
               >

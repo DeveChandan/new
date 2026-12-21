@@ -40,6 +40,14 @@ const protect = async (req, res, next) => {
         return res.status(403).json({ message: 'Account is suspended or inactive. Please contact support.' });
       }
 
+      // Security: verify if password was changed after this token was issued (session revocation)
+      if (req.user.passwordChangedAt && decoded.iat) {
+        const changedTimestamp = parseInt(req.user.passwordChangedAt.getTime() / 1000, 10);
+        if (decoded.iat < changedTimestamp) {
+          return res.status(401).json({ message: 'Password recently changed. Please log in again.' });
+        }
+      }
+
       return next();
     } catch (error) {
       console.error('Auth verification error:', error.message);
@@ -90,6 +98,12 @@ const optionalProtect = async (req, res, next) => {
       req.user = await User.findById(decoded.id).select('-password');
       if (req.user && (req.user.isActive === false || req.user.accountStatus === 'suspended' || req.user.accountStatus === 'deactivated')) {
         req.user = null;
+      }
+      if (req.user && req.user.passwordChangedAt && decoded.iat) {
+        const changedTimestamp = parseInt(req.user.passwordChangedAt.getTime() / 1000, 10);
+        if (decoded.iat < changedTimestamp) {
+          req.user = null;
+        }
       }
     } catch (error) {
       console.error("Optional Auth Warning:", error.message);

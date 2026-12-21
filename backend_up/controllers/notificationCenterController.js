@@ -4,6 +4,7 @@ const NotificationTemplate = require('../models/NotificationTemplate');
 const notificationService = require('../services/notificationService');
 const whatsappService = require('../services/whatsappService');
 const { logActivity } = require('../services/activityService');
+const { escapeRegex } = require('../utils');
 
 // Get filtered workers based on job role and location
 const getFilteredWorkers = async (req, res) => {
@@ -13,18 +14,19 @@ const getFilteredWorkers = async (req, res) => {
         let query = { role: 'worker' };
 
         // Filter by worker types (job roles)
-        if (workerTypes && workerTypes.length > 0) {
+        if (Array.isArray(workerTypes) && workerTypes.length > 0) {
             query.workerType = { $in: workerTypes };
         }
 
         // Filter by location if provided (text search)
-        if (location) {
+        if (typeof location === 'string' && location.trim()) {
+            const safeLocation = escapeRegex(location.trim());
             // Check city, formattedAddress, or locationName
             query.$or = [
-                { 'city': { $regex: new RegExp(location, 'i') } },
-                { 'location.city': { $regex: new RegExp(location, 'i') } },
-                { 'location.formattedAddress': { $regex: new RegExp(location, 'i') } },
-                { 'locationName': { $regex: new RegExp(location, 'i') } }
+                { 'city': { $regex: safeLocation, $options: 'i' } },
+                { 'location.city': { $regex: safeLocation, $options: 'i' } },
+                { 'location.formattedAddress': { $regex: safeLocation, $options: 'i' } },
+                { 'locationName': { $regex: safeLocation, $options: 'i' } }
             ];
         }
 
@@ -85,11 +87,12 @@ const getFilteredEmployers = async (req, res) => {
         }
 
         // 3. Filter by Location
-        if (location) {
+        if (typeof location === 'string' && location.trim()) {
+            const safeLocation = escapeRegex(location.trim());
             query.$or = [
-                { 'companyDetails.address.city': { $regex: new RegExp(location, 'i') } },
-                { 'companyDetails.address.state': { $regex: new RegExp(location, 'i') } },
-                { 'locationName': { $regex: new RegExp(location, 'i') } }
+                { 'companyDetails.address.city': { $regex: safeLocation, $options: 'i' } },
+                { 'companyDetails.address.state': { $regex: safeLocation, $options: 'i' } },
+                { 'locationName': { $regex: safeLocation, $options: 'i' } }
             ];
         }
 

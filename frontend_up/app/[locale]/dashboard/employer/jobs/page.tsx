@@ -23,6 +23,7 @@ export default function ManageJobsPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [jobs, setJobs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
 
@@ -55,10 +56,12 @@ export default function ManageJobsPage() {
   }, [user, authLoading, router])
 
   const handleToggleStatus = async (job: any) => {
+    if (togglingId === job._id) return;
     const isActive = ['open', 'in-progress'].includes(job.status);
     const newStatus = isActive ? 'closed' : 'open';
     const actionName = isActive ? "Deactivate" : "Activate";
 
+    setTogglingId(job._id);
     try {
       await apiClient.updateJob(job._id, { status: newStatus });
 
@@ -69,17 +72,19 @@ export default function ManageJobsPage() {
 
       toast.success(`Job ${isActive ? 'deactivated' : 'activated'} successfully`);
     } catch (err: any) {
-      if (err.response?.data?.requiresJobClose || err.response?.data?.requiresUpgrade) {
+      if (err.data?.requiresJobClose || err.data?.requiresUpgrade) {
         setUpgradeFeature('activeJobs');
         setLimitData({
-          limit: err.response.data.maxActiveJobs || err.response.data.limit,
-          used: err.response.data.activeJobsCount || err.response.data.used,
-          plan: err.response.data.currentPlan
+          limit: err.data.maxActiveJobs || err.data.limit,
+          used: err.data.activeJobsCount || err.data.used,
+          plan: err.data.currentPlan
         });
         setShowUpgradePrompt(true);
       } else {
         toast.error(err.message || `Failed to ${actionName.toLowerCase()} job`);
       }
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -218,6 +223,7 @@ export default function ManageJobsPage() {
                   <Button
                     variant={['open', 'in-progress'].includes(job.status) ? "destructive" : "default"}
                     className="w-full"
+                    disabled={togglingId === job._id}
                     onClick={() => handleToggleStatus(job)}
                   >
                     {['open', 'in-progress'].includes(job.status) ? (

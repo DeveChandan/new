@@ -13,41 +13,52 @@ const { JOB_STATUSES, JOB_WORKER_STATUSES, APPLICATION_STATUSES } = require('../
 const { logActivity } = require('../services/activityService');
 
 const createJob = async (req, res) => {
-  const {
-    title,
-    description,
-    skills,
-    salary,
-    location,
-    workType,
-    minExperience,
-    maxExperience,
-    totalOpenings,
-    durationDays,
-    otpVerificationRequired,
-    geoTaggingRequired,
-    workerType,
-  } = req.body;
+  try {
+    const {
+      title,
+      description,
+      skills,
+      salary,
+      location,
+      workType,
+      minExperience,
+      maxExperience,
+      totalOpenings,
+      durationDays,
+      otpVerificationRequired,
+      geoTaggingRequired,
+      workerType,
+    } = req.body;
 
-  let jobCity = location.city || '';
-  let jobState = location.state || '';
-  if (!jobCity && location.address) {
-    const parts = location.address.split(',').map(p => p.trim()).filter(Boolean);
-    if (parts.length >= 2) {
-      jobCity = parts[0];
-      jobState = parts[1];
-    } else if (parts.length === 1) {
-      jobCity = parts[0];
+    if (!title || typeof title !== 'string' || !location || typeof location !== 'object') {
+      return res.status(400).json({ message: 'Valid title and location object are required' });
     }
-  }
 
-  const jobLocation = {
-    address: location.address,
-    type: 'Point',
-    coordinates: [location.longitude, location.latitude],
-    city: jobCity,
-    state: jobState,
-  };
+    const lat = Number(location.latitude);
+    const lng = Number(location.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return res.status(400).json({ message: 'Valid latitude and longitude coordinates are required' });
+    }
+
+    let jobCity = typeof location.city === 'string' ? location.city.trim() : '';
+    let jobState = typeof location.state === 'string' ? location.state.trim() : '';
+    if (!jobCity && typeof location.address === 'string') {
+      const parts = location.address.split(',').map(p => p.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        jobCity = parts[0];
+        jobState = parts[1];
+      } else if (parts.length === 1) {
+        jobCity = parts[0];
+      }
+    }
+
+    const jobLocation = {
+      address: typeof location.address === 'string' ? location.address.trim() : '',
+      type: 'Point',
+      coordinates: [lng, lat],
+      city: jobCity,
+      state: jobState,
+    };
 
   const Subscription = require('../models/Subscription');
 
@@ -131,12 +142,19 @@ const createJob = async (req, res) => {
     req
   });
 
-  res.status(201).json(createdJob);
+    res.status(201).json(createdJob);
+  } catch (error) {
+    console.error('Error in createJob:', error.message);
+    if (error.name === 'ValidationError') {
+      return res.status(400).json({ message: error.message });
+    }
+    res.status(500).json({ message: 'Failed to create job' });
+  }
 };
 
 const getJobs = async (req, res) => {
   const pageSize = 10;
-  const page = Number(req.query.pageNumber) || 1;
+  const page = Math.max(1, parseInt(req.query.pageNumber, 10) || 1);
 
   const {
     keyword,
@@ -155,41 +173,44 @@ const getJobs = async (req, res) => {
     status: { $in: [JOB_STATUSES[0], JOB_STATUSES[2]] } // Only show active jobs
   };
 
-  if (keyword) {
-    query.title = { $regex: escapeRegex(keyword), $options: 'i' };
+  if (typeof keyword === 'string' && keyword.trim()) {
+    query.title = { $regex: escapeRegex(keyword.trim()), $options: 'i' };
   }
 
-  if (skills) {
-    query.skills = { $in: skills.split(',') };
+  if (typeof skills === 'string' && skills.trim()) {
+    query.skills = { $in: skills.split(',').map(s => s.trim()).filter(Boolean) };
   }
 
-  if (workType) {
-    query.workType = workType;
+  if (typeof workType === 'string' && workType.trim()) {
+    query.workType = workType.trim();
   }
 
-  if (workerType) {
-    const userWorkerTypes = workerType.split(',').map(type => type.trim());
-    query.workerType = { $in: userWorkerTypes };
+  if (typeof workerType === 'string' && workerType.trim()) {
+    const userWorkerTypes = workerType.split(',').map(type => type.trim()).filter(Boolean);
+    if (userWorkerTypes.length > 0) {
+      query.workerType = { $in: userWorkerTypes };
+    }
   }
 
-  if (minExperience) {
+  if (minExperience !== undefined && !isNaN(Number(minExperience))) {
     query.minExperience = { $gte: Number(minExperience) };
   }
 
-  if (maxExperience) {
+  if (maxExperience !== undefined && !isNaN(Number(maxExperience))) {
     query.maxExperience = { $lte: Number(maxExperience) };
   }
 
-  if (minSalary) {
+  if (minSalary !== undefined && !isNaN(Number(minSalary))) {
     query.salary = { ...query.salary, $gte: Number(minSalary) };
   }
 
-  if (maxSalary) {
+  if (maxSalary !== undefined && !isNaN(Number(maxSalary))) {
     query.salary = { ...query.salary, $lte: Number(maxSalary) };
   }
 
-  if (location) {
-    const geocodedLocation = await geocodeAddress(location);
+  if (typeof location === 'string' && location.trim()) {
+    const cleanLocation = location.trim();
+    const geocodedLocation = await geocodeAddress(cleanLocation);
     if (geocodedLocation) {
       // Use $geoWithin with $centerSphere instead of $near to avoid countDocuments sorting error
       query.location = {
@@ -202,22 +223,18 @@ const getJobs = async (req, res) => {
       };
     } else {
       // Fallback to regex search if geocoding fails
-      query['location.address'] = { $regex: escapeRegex(location), $options: 'i' };
+      query['location.address'] = { $regex: escapeRegex(cleanLocation), $options: 'i' };
     }
   }
+
+  const parsedLimit = limit ? Math.min(50, Math.max(1, parseInt(limit, 10) || pageSize)) : pageSize;
 
   let jobsQuery = Job.find(query)
     .populate('employer', 'name companyName')
     .sort({ createdAt: -1 })
     .skip(pageSize * (page - 1))
+    .limit(parsedLimit)
     .lean();
-
-  // Apply limit if provided (for recommendations)
-  if (limit) {
-    jobsQuery = jobsQuery.limit(Number(limit));
-  } else {
-    jobsQuery = jobsQuery.limit(pageSize);
-  }
 
   // Execute count and find concurrently for 2x faster execution
   const [count, jobs] = await Promise.all([
@@ -707,7 +724,8 @@ const getEmployerJobs = async (req, res) => {
   try {
     const jobs = await Job.find({ employer: req.user._id })
       .populate('applicants', 'name email mobile availability rating profilePicture experience isFresher workerType skills')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(100);
 
     const locale = getLocale(req);
     let translatedJobs = jobs;
@@ -726,7 +744,8 @@ const getWorkerHiringRequests = async (req, res) => {
   try {
     const hiringRequests = await Application.find({ worker: req.user._id, status: APPLICATION_STATUSES[4] })
       .populate({ path: 'job', populate: { path: 'employer', select: 'name companyName profilePicture' } })
-      .sort({ appliedDate: -1 });
+      .sort({ appliedDate: -1 })
+      .limit(100);
 
     const locale = getLocale(req);
     let translatedRequests = hiringRequests;

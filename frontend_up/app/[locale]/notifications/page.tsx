@@ -56,22 +56,20 @@ export default function NotificationsPage() {
     const t = useTranslations('Notifications')
     const tCommon = useTranslations('Common')
     const router = useRouter()
-    const { user } = useAuth()
+    const { user, isLoading: authLoading } = useAuth()
 
     const [notifications, setNotifications] = useState<Notification[]>([])
     const [loading, setLoading] = useState(true)
+    const [error, setError] = useState("")
     const [filter, setFilter] = useState<"all" | "unread">("all")
     const [page, setPage] = useState(1)
     const [totalPages, setTotalPages] = useState(1)
     const [unreadCount, setUnreadCount] = useState(0)
 
-    useEffect(() => {
-        fetchNotifications()
-    }, [filter, page])
-
     const fetchNotifications = async () => {
         try {
             setLoading(true)
+            setError("")
             const params: any = { page, limit: 20 }
             if (filter === "unread") {
                 params.isRead = false
@@ -81,12 +79,23 @@ export default function NotificationsPage() {
             setNotifications(response.notifications || [])
             setTotalPages(response.totalPages || 1)
             setUnreadCount(response.unreadCount || 0)
-        } catch (error) {
-            console.error("Error fetching notifications:", error)
+        } catch (err: any) {
+            console.error("Error fetching notifications:", err)
+            setError(err?.message || "Failed to load notifications")
         } finally {
             setLoading(false)
         }
     }
+
+    useEffect(() => {
+        if (!authLoading && !user) {
+            router.push("/auth/login")
+            return
+        }
+        if (!authLoading && user) {
+            fetchNotifications()
+        }
+    }, [filter, page, user, authLoading, router])
 
     const handleMarkAsRead = async (notificationId: string) => {
         try {
@@ -176,7 +185,15 @@ export default function NotificationsPage() {
 
             {/* Scrollable content */}
             <div className="container mx-auto max-w-4xl px-4 py-6 space-y-3">
-                {loading ? (
+                {error && (
+                    <div className="flex items-center justify-between gap-4 p-4 rounded-lg bg-destructive/15 border border-destructive/30 text-sm text-destructive">
+                        <span>{error}</span>
+                        <Button variant="outline" size="sm" onClick={fetchNotifications}>
+                            Retry
+                        </Button>
+                    </div>
+                )}
+                {loading || authLoading ? (
                     <div className="flex items-center justify-center h-40">
                         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                     </div>

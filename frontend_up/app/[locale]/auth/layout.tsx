@@ -1,8 +1,19 @@
 import type React from "react"
+import type { Metadata } from "next"
 import { Briefcase } from "lucide-react"
 import { Link } from "@/navigation"
 import { ThemeToggle } from "@/components/theme-toggle"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { BRAND_NAME } from "@/lib/seo"
+
+export const metadata: Metadata = {
+  title: `Sign In or Register | ${BRAND_NAME}`,
+  description: `Log in or create a free worker or employer account on ${BRAND_NAME}.`,
+  robots: {
+    index: false,
+    follow: true,
+  },
+}
 
 export default function AuthLayout({
   children,

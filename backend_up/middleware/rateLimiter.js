@@ -127,7 +127,7 @@ const authLimiter = createLimiter({
     limitKey: 'authMax',
     defaultMax: DEFAULT_RATE_LIMITS.authMax,
     skipSuccessfulRequests: true,
-    keyGenerator: (req) => `auth:${(req.body?.mobile || req.body?.email || getClientIp(req) || 'unknown').toString().trim()}`,
+    keyGenerator: (req) => `auth:${(req.body?.identifier || req.body?.mobile || req.body?.email || getClientIp(req) || 'unknown').toString().trim()}`,
     message: 'Too many failed login attempts. Please try again after 15 minutes.',
 });
 

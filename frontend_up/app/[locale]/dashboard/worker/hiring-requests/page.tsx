@@ -23,6 +23,7 @@ export default function HiringRequestsPage() {
   const { user, isLoading: authLoading } = useAuth()
   const [hiringRequests, setHiringRequests] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [processingId, setProcessingId] = useState<string | null>(null)
   const [error, setError] = useState("")
 
   const fetchHiringRequests = async () => {
@@ -49,20 +50,30 @@ export default function HiringRequestsPage() {
   }, [user, authLoading, router])
 
   const handleAccept = async (applicationId: string) => {
+    if (processingId === applicationId) return
+    setError("")
+    setProcessingId(applicationId)
     try {
       await apiClient.acceptHiringRequest(applicationId)
       fetchHiringRequests() // Refresh the list
     } catch (err: any) {
       setError(err.message || "Failed to accept hiring request.")
+    } finally {
+      setProcessingId(null)
     }
   }
 
   const handleReject = async (applicationId: string) => {
+    if (processingId === applicationId) return
+    setError("")
+    setProcessingId(applicationId)
     try {
       await apiClient.rejectHiringRequest(applicationId)
       fetchHiringRequests() // Refresh the list
     } catch (err: any) {
       setError(err.message || "Failed to reject hiring request.")
+    } finally {
+      setProcessingId(null)
     }
   }
 
@@ -140,6 +151,7 @@ export default function HiringRequestsPage() {
                       </Link>
                       <Button
                         variant="default"
+                        disabled={processingId === request._id}
                         onClick={() => handleAccept(request._id)}
                         className="flex-1 sm:flex-initial rounded-xl font-bold bg-primary hover:bg-primary/95 text-primary-foreground shadow-lg shadow-primary/20 h-11 px-6 transition-all active:scale-95"
                       >
@@ -147,6 +159,7 @@ export default function HiringRequestsPage() {
                       </Button>
                       <Button
                         variant="ghost"
+                        disabled={processingId === request._id}
                         onClick={() => handleReject(request._id)}
                         className="flex-1 sm:flex-initial rounded-xl font-bold text-destructive hover:bg-destructive/10 h-11 px-6"
                       >

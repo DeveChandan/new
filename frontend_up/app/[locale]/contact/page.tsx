@@ -10,12 +10,17 @@ import PublicNavbar from "@/components/PublicNavbar"
 export default function ContactPage() {
     const router = useRouter()
     const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" })
+    const [submitting, setSubmitting] = useState(false)
     const [submitted, setSubmitted] = useState(false)
+    const [error, setError] = useState("")
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (submitting) return
+        setError("")
+        setSubmitting(true)
         try {
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/site/contact`, {
+            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || '/api'}/site/contact`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -26,22 +31,19 @@ export default function ContactPage() {
             if (response.ok) {
                 setSubmitted(true)
             } else {
-                const data = await response.json();
-                alert(data.message || 'Failed to send message');
+                const data = await response.json().catch(() => ({}));
+                setError(data.message || 'Failed to send message');
             }
-        } catch (error) {
-            console.error('Error submitting contact form:', error);
-            alert('An error occurred. Please try again later.');
+        } catch (err) {
+            console.error('Error submitting contact form:', err);
+            setError('An error occurred. Please try again later.');
+        } finally {
+            setSubmitting(false)
         }
     }
 
     return (
         <div className="min-h-screen bg-background overflow-x-clip">
-            <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-                <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-primary/5 rounded-full blur-[120px] animate-pulse" />
-                <div className="absolute top-[20%] -right-[5%] w-[30%] h-[30%] bg-accent/5 rounded-full blur-[100px]" />
-            </div>
-
       <PublicNavbar showBack />
 
             <section className="relative pt-16 pb-12 sm:pt-24 sm:pb-16 px-4 sm:px-6 lg:px-8 z-10">
@@ -134,6 +136,11 @@ export default function ContactPage() {
                                     </motion.div>
                                 ) : (
                                     <form onSubmit={handleSubmit} className="space-y-5">
+                                        {error && (
+                                            <div className="p-3 rounded-xl bg-destructive/15 border border-destructive/30 text-sm text-destructive">
+                                                {error}
+                                            </div>
+                                        )}
                                         <div className="grid sm:grid-cols-2 gap-5">
                                             <div>
                                                 <label className="text-sm font-medium mb-2 block">Full Name</label>
@@ -180,8 +187,8 @@ export default function ContactPage() {
                                                 placeholder="Describe your query..."
                                             />
                                         </div>
-                                        <Button type="submit" className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-base">
-                                            <Send className="w-4 h-4 mr-2" /> Send Message
+                                        <Button type="submit" disabled={submitting} className="w-full h-12 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-base">
+                                            <Send className="w-4 h-4 mr-2" /> {submitting ? "Sending..." : "Send Message"}
                                         </Button>
                                     </form>
                                 )}

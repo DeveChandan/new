@@ -115,18 +115,10 @@ export function SubscriptionModal({ isOpen, onClose }: SubscriptionModalProps) {
             .catch(err => console.error('Failed to fetch modal plans:', err));
     }, [isOpen]);
 
-    const handleSubscribe = async () => {
+    const handleSubscribe = () => {
         setSubscribing(true)
-        try {
-            await apiClient.createSubscription(selectedPlan as "basic" | "premium" | "pro")
-            onClose()
-            router.push('/subscriptions')
-        } catch (error) {
-            console.error('Subscription error:', error)
-            router.push('/subscriptions')
-        } finally {
-            setSubscribing(false)
-        }
+        onClose()
+        router.push(`/checkout?plan=${encodeURIComponent(selectedPlan)}`)
     }
 
     return (

@@ -36,6 +36,10 @@ const disputeSchema = new mongoose.Schema(
   }
 );
 
+disputeSchema.index({ reportedBy: 1, createdAt: -1 });
+disputeSchema.index({ reportedUser: 1, createdAt: -1 });
+disputeSchema.index({ status: 1, createdAt: -1 });
+
 const Dispute = mongoose.model('Dispute', disputeSchema);
 
 module.exports = Dispute;

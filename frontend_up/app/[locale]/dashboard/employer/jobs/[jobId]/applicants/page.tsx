@@ -24,6 +24,7 @@ export default function JobApplicantsPage() {
   const [job, setJob] = useState<any>(null)
   const [applicants, setApplicants] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [processingId, setProcessingId] = useState<string | null>(null)
   const [error, setError] = useState("")
   const [activeTab, setActiveTab] = useState("candidate-applications") // New state for active tab
 
@@ -63,23 +64,31 @@ export default function JobApplicantsPage() {
   }, [user, authLoading, router, jobId])
 
   const handleHireWorker = async (workerId: string) => {
+    if (processingId === workerId) return;
     if (window.confirm("Are you sure you want to hire this worker for this job?")) {
+      setProcessingId(workerId);
       try {
         await apiClient.hireWorkerForJob(jobId, workerId);
         fetchJobAndApplicants(); // Re-fetch data to update UI
       } catch (err: any) {
         setError(err.message || "Failed to hire worker.");
+      } finally {
+        setProcessingId(null);
       }
     }
   };
 
   const handleRejectApplicant = async (applicantId: string) => {
+    if (processingId === applicantId) return;
     if (window.confirm("Are you sure you want to reject this applicant?")) {
+      setProcessingId(applicantId);
       try {
         await apiClient.rejectApplicant(jobId, applicantId);
         fetchJobAndApplicants(); // Re-fetch data to update UI
       } catch (err: any) {
         setError(err.message || "Failed to reject applicant.");
+      } finally {
+        setProcessingId(null);
       }
     }
   };
@@ -219,6 +228,7 @@ export default function JobApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleRejectApplicant(application.worker._id)}
                                 className="rounded-full"
+                                disabled={processingId === application.worker._id}
                               >
                                 Reject
                               </Button>
@@ -227,7 +237,7 @@ export default function JobApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleHireWorker(application.worker._id)}
                                 className="rounded-full"
-                                disabled={application.worker?.availability === 'unavailable'}
+                                disabled={application.worker?.availability === 'unavailable' || processingId === application.worker._id}
                               >
                                 Hire
                               </Button>
@@ -333,6 +343,7 @@ export default function JobApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleRejectApplicant(application.worker._id)}
                                 className="rounded-full"
+                                disabled={processingId === application.worker._id}
                               >
                                 Reject
                               </Button>
@@ -341,7 +352,7 @@ export default function JobApplicantsPage() {
                                 size="sm"
                                 onClick={() => handleHireWorker(application.worker._id)}
                                 className="rounded-full"
-                                disabled={application.worker?.availability === 'unavailable'}
+                                disabled={application.worker?.availability === 'unavailable' || processingId === application.worker._id}
                               >
                                 Hire
                               </Button>

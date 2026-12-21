@@ -94,6 +94,9 @@ const findAndNotifyWorkers = async (newJob) => {
 
         console.log(`Found ${matchedWorkers.length} matching workers for job "${newJob.title}" (City: ${jobCity || 'Any'}). Dispatching push notifications...`);
 
+        const notificationTitle = 'New Job Match Nearby!';
+        const notificationMessage = `New ${newJob.title} opportunity${jobCity ? ` in ${jobCity}` : ''}. Apply now!`;
+
         // 1. Immediately dispatch In-App and Push Notifications
         const pushPromises = matchedWorkers.map(worker => 
             notificationService.createAndSend({

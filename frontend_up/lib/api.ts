@@ -486,7 +486,7 @@ export class APIClient {
   }
 
   async deleteJob(id: string) {
-    return this.request(`/jobs/${id}`, {
+    return this.request(`/admin/jobs/${id}`, {
       method: "DELETE",
     })
   }

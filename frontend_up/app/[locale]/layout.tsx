@@ -7,10 +7,17 @@ import { NotificationProvider } from "@/contexts/NotificationContext"
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext"
 import LoadingBar from "@/components/LoadingBar"
 import AnnouncementBanner from "@/components/AnnouncementBanner"
+import AutoPageTranslate from "@/components/AutoPageTranslate"
 import MetaPixel from "@/components/analytics/MetaPixel"
 import "../globals.css"
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
+import {
+  ANDROID_PACKAGE_NAME,
+  BRAND_NAME,
+  SITE_URL,
+  buildLocaleAlternates,
+} from "@/lib/seo";
 
 const notoSans = Noto_Sans({
   subsets: ["latin"],
@@ -40,44 +47,52 @@ export async function generateMetadata({
     ogDescription: "Connect skilled workers with employment opportunities"
   };
 
-  const locales = ['en', 'hi', 'bn', 'te', 'ta', 'mr', 'gu', 'kn', 'ml', 'pa', 'or', 'as'];
-  const languageAlternates: Record<string, string> = {};
-  locales.forEach((loc) => {
-    languageAlternates[loc] = `https://shramik-seva.com/${loc}`;
-  });
+  const alternates = buildLocaleAlternates(locale, "");
 
   const keywordsArray = typeof meta.keywords === 'string'
-    ? meta.keywords.split(',').map((k: string) => k.trim())
+    ? meta.keywords.split(',').map((k: string) => k.trim()).filter(Boolean)
     : ["job marketplace", "skilled workers", "employment", "hiring"];
 
+  const connectedKeywords = [
+    ...keywordsArray,
+    "Shramik Seva",
+    "Shramik Job : Find & Hire",
+    "Shramik Seva app",
+    "daily wage jobs India",
+    "verified workers India",
+    "security guard electrician plumber mason jobs",
+  ];
+
   return {
+    metadataBase: new URL(SITE_URL),
+    applicationName: BRAND_NAME,
     title: meta.title,
     description: meta.description,
-    keywords: keywordsArray,
+    keywords: Array.from(new Set(connectedKeywords)),
     authors: [{ name: "Shramik Seva Team" }],
-    creator: "Shramik Seva",
-    alternates: {
-      canonical: `https://shramik-seva.com/${locale}`,
-      languages: {
-        ...languageAlternates,
-        'x-default': 'https://shramik-seva.com/en'
-      }
+    creator: BRAND_NAME,
+    publisher: BRAND_NAME,
+    category: "Jobs & Employment",
+    alternates,
+    other: {
+      "google-play-app": `app-id=${ANDROID_PACKAGE_NAME}`,
+      "fb:app_id": "4829840413903075",
     },
     openGraph: {
       type: "website",
       locale: `${locale}_IN`,
-      url: `https://shramik-seva.com/${locale}`,
-      siteName: "Shramik Seva",
+      url: alternates.canonical,
+      siteName: BRAND_NAME,
       title: meta.ogTitle || meta.title,
       description: meta.ogDescription || meta.description,
-      images: [{ url: "https://shramik-seva.com/logo.png", width: 512, height: 512 }],
+      images: [{ url: `${SITE_URL}/logo.png`, width: 512, height: 512, alt: BRAND_NAME }],
     },
     twitter: {
       card: "summary_large_image",
       title: meta.ogTitle || meta.title,
       description: meta.ogDescription || meta.description,
+      images: [`${SITE_URL}/logo.png`],
     },
-    generator: 'v0.app'
   };
 }
 
@@ -122,7 +137,7 @@ export default async function RootLayout({
             <NotificationProvider>
               <SubscriptionProvider>
                 <LoadingBar />
-                {children}
+                <AutoPageTranslate>{children}</AutoPageTranslate>
               </SubscriptionProvider>
             </NotificationProvider>
           </NextIntlClientProvider>

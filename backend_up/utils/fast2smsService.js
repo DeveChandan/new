@@ -23,31 +23,41 @@ const sendOTP = async (mobile, otp) => {
     try {
         if (!FAST2SMS_API_KEY) {
             console.error('FAST2SMS_API_KEY not configured');
-            // For development, just log the OTP
-            console.log(`Development OTP for ${mobile}: ${otp}`);
+            if (process.env.NODE_ENV === 'development') {
+                console.log(`[DEV ONLY] OTP generated for ${mobile}: ${otp}`);
+            }
             return {
-                success: true,
-                message: 'OTP logged to console (Fast2SMS not configured)',
-                development: true
+                success: false,
+                message: 'SMS service is not configured',
+                development: process.env.NODE_ENV === 'development'
             };
         }
 
         // Fast2SMS expects numbers without +91 usually, but handles 10 digits efficiently.
         // We'll strip non-numeric characters just in case, keeping last 10 digits if it's longer.
-        let cleanMobile = mobile.replace(/\D/g, '');
+        let cleanMobile = String(mobile || '').replace(/\D/g, '');
         if (cleanMobile.length > 10) {
             cleanMobile = cleanMobile.slice(-10);
         }
 
-        const url = `https://www.fast2sms.com/dev/bulkV2?route=dlt&sender_id=${FAST2SMS_SENDER_ID}&message=${FAST2SMS_TEMPLATE_ID}&variables_values=${otp}&flash=0&numbers=${cleanMobile}`;
+        const params = {
+            route: FAST2SMS_ROUTE,
+            variables_values: otp,
+            flash: '0',
+            numbers: cleanMobile
+        };
+        if (FAST2SMS_SENDER_ID && FAST2SMS_TEMPLATE_ID) {
+            params.sender_id = FAST2SMS_SENDER_ID;
+            params.message = FAST2SMS_TEMPLATE_ID;
+        }
 
-        console.log('Sending OTP request to Fast2SMS URL:', url);
-
-        const response = await axios.get(url, {
+        const response = await axios.get('https://www.fast2sms.com/dev/bulkV2', {
+            params,
             headers: {
                 'authorization': FAST2SMS_API_KEY,
                 'Content-Type': 'application/json'
-            }
+            },
+            timeout: 10000
         });
 
         console.log('Fast2SMS API Response:', response.data);
@@ -58,22 +68,16 @@ const sendOTP = async (mobile, otp) => {
             data: response.data
         };
     } catch (error) {
-        console.error('Error sending OTP via Fast2SMS:', error.response?.data || error.message);
+        console.error('Error sending OTP via Fast2SMS:', error.message);
 
-        // For development, still log the OTP even if Fast2SMS fails
-        console.log(`\n========================================`);
-        console.log(`⚠️  Fast2SMS ERROR - DEVELOPMENT FALLBACK`);
-        console.log(`Mobile: ${mobile}`);
-        console.log(`OTP: ${otp}`);
-        console.log(`Error: ${JSON.stringify(error.response?.data || error.message)}`);
-        console.log(`========================================\n`);
+        if (process.env.NODE_ENV === 'development') {
+            console.log(`[DEV ONLY] Fast2SMS fallback triggered for ${mobile}`);
+        }
 
         return {
             success: false,
             message: 'Failed to send OTP via Fast2SMS',
-            error: error.response?.data || error.message,
-            development: true,
-            otp: otp // Include OTP in development mode
+            development: process.env.NODE_ENV === 'development'
         };
     }
 };

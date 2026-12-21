@@ -53,9 +53,18 @@ const createTestimonial = async (req, res) => {
  */
 const updateTestimonial = async (req, res) => {
     try {
+        const { author, role, quote, rating, isActive, image } = req.body || {};
+        const updates = {};
+        if (author !== undefined) updates.author = author;
+        if (role !== undefined) updates.role = role;
+        if (quote !== undefined) updates.quote = quote;
+        if (rating !== undefined) updates.rating = rating;
+        if (isActive !== undefined) updates.isActive = isActive;
+        if (image !== undefined) updates.image = image;
+
         const testimonial = await Testimonial.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            updates,
             { new: true, runValidators: true }
         );
         if (!testimonial) {

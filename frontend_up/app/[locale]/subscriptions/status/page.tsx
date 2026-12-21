@@ -10,6 +10,7 @@ import { CheckCircle2, XCircle, Loader2, LayoutDashboard, RefreshCcw, ArrowRight
 import { useTranslations } from "next-intl"
 import { useSubscription } from "@/contexts/SubscriptionContext"
 import { apiClient } from "@/lib/api"
+import { getSafeRedirectPath } from "@/lib/utils"
 
 function PaymentStatusContent() {
     const t = useTranslations("Subscriptions")
@@ -96,7 +97,7 @@ function PaymentStatusContent() {
                 refreshSubscription().catch(console.error)
             }
 
-            const targetUrl = returnUrl || "/dashboard/employer"
+            const targetUrl = getSafeRedirectPath(returnUrl, "/dashboard/employer")
             const timer = setInterval(() => {
                 setCountdown((prev) => {
                     if (prev <= 1) {
@@ -113,7 +114,7 @@ function PaymentStatusContent() {
 
     const isSuccess = status === "success"
     const isPending = status === "pending" || verifying
-    const destinationUrl = returnUrl || "/dashboard/employer"
+    const destinationUrl = getSafeRedirectPath(returnUrl, "/dashboard/employer")
     const retryUrl = planKey ? `/checkout?plan=${encodeURIComponent(planKey)}` : "/subscriptions"
 
     return (

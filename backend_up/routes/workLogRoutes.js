@@ -12,9 +12,9 @@ const {
   updateWorkLogPhoto,
   getWorkLogsForWorker, // New import
 } = require('../controllers/workLogController');
-const { protect } = require('../middleware/authMiddleware');
+const { protect, authorize } = require('../middleware/authMiddleware');
 
-router.route('/').post(protect, createWorkLog);
+router.route('/').post(protect, authorize(['employer', 'admin']), createWorkLog);
 router.route('/job/:jobId').get(protect, getWorkLogByJob);
 router.route('/job/:jobId/all').get(protect, getWorkLogsByJob);
 router.route('/:id').put(protect, updateWorkLog);

@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const Conversation = require('../models/Conversation');
 const { User } = require('../models/User');
@@ -7,10 +8,25 @@ const { getLocale } = require('../utils');
 const { translateMessage } = require('../services/translationService');
 
 const addMessage = async (req, res) => {
-  // Security: Override sender with the authenticated user's ID
+  const { conversationId, text, clientMessageId, mediaUrl, mediaType } = req.body || {};
+
+  if (!conversationId || !mongoose.Types.ObjectId.isValid(conversationId)) {
+    return res.status(400).json({ message: 'Valid conversationId is required' });
+  }
+  const cleanText = typeof text === 'string' ? text.trim() : '';
+  const cleanMediaUrl = typeof mediaUrl === 'string' ? mediaUrl.trim() : '';
+  if (!cleanText && !cleanMediaUrl) {
+    return res.status(400).json({ message: 'Message text or attachment is required' });
+  }
+
+  // Security: Override sender with the authenticated user's ID and allowlist fields
   const newMessageData = {
-    ...req.body,
-    sender: req.user._id
+    conversationId,
+    sender: req.user._id,
+    text: cleanText,
+    ...(typeof clientMessageId === 'string' && clientMessageId.trim() ? { clientMessageId: clientMessageId.trim() } : {}),
+    ...(cleanMediaUrl ? { mediaUrl: cleanMediaUrl } : {}),
+    ...(typeof mediaType === 'string' && mediaType.trim() ? { mediaType: mediaType.trim() } : {})
   };
   const newMessage = new Message(newMessageData);
 
@@ -21,7 +37,7 @@ const addMessage = async (req, res) => {
       return res.status(404).json({ message: 'Conversation not found' });
     }
 
-    if (!conversation.members.includes(req.user._id.toString())) {
+    if (!conversation.members.some(memberId => memberId.toString() === req.user._id.toString())) {
       return res.status(403).json({ message: 'You are not a member of this conversation' });
     }
 
@@ -70,15 +86,18 @@ const addMessage = async (req, res) => {
 
     res.status(200).json(savedMessage);
   } catch (err) {
-    console.error("Error in addMessage:", err);
-    res.status(500).json(err);
+    console.error("Error in addMessage:", err.message);
+    res.status(500).json({ message: 'Failed to send message' });
   }
 };
 
 const getMessages = async (req, res) => {
-  console.log('API Hit: getMessages', req.params.conversationId);
   const locale = getLocale(req); // Get locale from query params or header
   const userId = req.user._id; // Define userId here
+
+  if (!mongoose.Types.ObjectId.isValid(req.params.conversationId)) {
+    return res.status(400).json({ message: 'Invalid conversation ID' });
+  }
 
   try {
     // Security: Verify the user is a member of the conversation
@@ -87,7 +106,6 @@ const getMessages = async (req, res) => {
       return res.status(404).json({ message: 'Conversation not found' });
     }
 
-    // Check if the requesting user is a member
     // Check if the current user is a member of the conversation
     if (!conversation.members.some(memberId => memberId.toString() === userId.toString())) {
       return res.status(403).json({ message: 'Not authorized to view this conversation' });
@@ -95,7 +113,9 @@ const getMessages = async (req, res) => {
 
     const messages = await Message.find({
       conversationId: req.params.conversationId,
-    });
+    })
+      .sort({ createdAt: 1 })
+      .limit(200);
 
     // Mark messages as delivered (messages sent by other user)
     const io = getIo();
@@ -114,6 +134,7 @@ const getMessages = async (req, res) => {
 
       // Emit socket events for each message
       messagesToMarkDelivered.forEach(msg => {
+        msg.status = 'delivered';
         const msgId = msg._id.toString();
         const convId = req.params.conversationId;
         const senderId = msg.sender.toString();
@@ -135,24 +156,18 @@ const getMessages = async (req, res) => {
       });
     }
 
-    // Fetch updated messages
-    const updatedMessages = await Message.find({
-      conversationId: req.params.conversationId,
-    });
-
     // Translate messages if locale is not English
-    let translatedMessages = updatedMessages;
+    let translatedMessages = messages;
     if (locale !== 'en') {
       translatedMessages = await Promise.all(
-        updatedMessages.map(message => translateMessage(message, locale))
+        messages.map(message => translateMessage(message, locale))
       );
     }
 
-    console.log('API Response: getMessages', translatedMessages);
     res.status(200).json(translatedMessages);
   } catch (err) {
-    console.error("Error in getMessages:", err);
-    res.status(500).json(err);
+    console.error("Error in getMessages:", err.message);
+    res.status(500).json({ message: 'Failed to load messages' });
   }
 };
 

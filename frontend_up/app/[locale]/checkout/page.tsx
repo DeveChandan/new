@@ -81,6 +81,9 @@ export default function CheckoutPage() {
         }
         if (planKey) {
             fetchPlan()
+        } else {
+            setError("No plan selected. Please select a subscription plan.")
+            setLoading(false)
         }
     }, [planKey, authLoading])
 
@@ -158,11 +161,6 @@ export default function CheckoutPage() {
 
     return (
         <div className="min-h-screen bg-background overflow-x-clip">
-            <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-                <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-primary/5 rounded-full blur-[120px] animate-pulse" />
-                <div className="absolute top-[20%] -right-[5%] w-[30%] h-[30%] bg-accent/5 rounded-full blur-[100px]" />
-            </div>
-
       <PublicNavbar 
         showBack 
         backText="Back to Plans" 

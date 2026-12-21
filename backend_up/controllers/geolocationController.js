@@ -5,18 +5,26 @@ const { User } = require('../models/User'); // Import User model
 const { getIo } = require('../socket');
 
 const reverseGeocode = async (req, res) => {
-  console.log('API Hit: reverseGeocode', req.query);
-  const lat = req.query.lat || req.query.latitude;
-  const lng = req.query.lng || req.query.longitude;
+  const latRaw = req.query.lat ?? req.query.latitude;
+  const lngRaw = req.query.lng ?? req.query.longitude;
 
-  if (!lat || !lng) {
-    return res.status(400).json({ message: 'Latitude and longitude are required.' });
+  const lat = Number(latRaw);
+  const lng = Number(lngRaw);
+  if (latRaw === undefined || lngRaw === undefined || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return res.status(400).json({ message: 'Valid latitude (-90..90) and longitude (-180..180) are required.' });
   }
 
   try {
     // Using OpenStreetMap Nominatim for reverse geocoding
-    const nominatimUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
-    const response = await axios.get(nominatimUrl, {
+    const response = await axios.get('https://nominatim.openstreetmap.org/reverse', {
+      params: {
+        format: 'json',
+        lat,
+        lon: lng,
+        zoom: 18,
+        addressdetails: 1,
+      },
+      timeout: 10000,
       headers: {
         'User-Agent': 'ShramikSeva/1.0 (shramik-seva-app@gmail.com)',
       },
@@ -159,7 +167,7 @@ const getWorkerRoute = async (req, res) => {
       worker: workerId,
       job: jobId,
       timestamp: { $gte: startOfDay, $lte: endOfDay },
-    }).sort({ timestamp: 1 }); // Sort by timestamp ascending to get the route in order
+    }).sort({ timestamp: 1 }).limit(500); // Sort by timestamp ascending to get the route in order
 
     if (workerRoute.length > 0) {
       res.json(workerRoute);
@@ -186,13 +194,15 @@ const calculateRoute = async (req, res) => {
     endLngVal = Number(req.query.endLng);
   }
 
-  if (isNaN(startLatVal) || isNaN(startLngVal) || isNaN(endLatVal) || isNaN(endLngVal)) {
+  if (!Number.isFinite(startLatVal) || !Number.isFinite(startLngVal) || !Number.isFinite(endLatVal) || !Number.isFinite(endLngVal) ||
+      startLatVal < -90 || startLatVal > 90 || endLatVal < -90 || endLatVal > 90 ||
+      startLngVal < -180 || startLngVal > 180 || endLngVal < -180 || endLngVal > 180) {
     return res.status(400).json({ message: 'Valid start and end coordinates are required.' });
   }
 
   try {
     const osrmUrl = `http://router.project-osrm.org/route/v1/driving/${startLngVal},${startLatVal};${endLngVal},${endLatVal}?overview=full&geometries=geojson`;
-    const response = await axios.get(osrmUrl);
+    const response = await axios.get(osrmUrl, { timeout: 10000 });
 
     if (response.data && response.data.routes && response.data.routes.length > 0) {
       const routeGeometry = response.data.routes[0].geometry.coordinates;

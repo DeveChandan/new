@@ -5,6 +5,7 @@ const {
   getUsers,
   getJobs,
   approveJob,
+  deleteJob,
   approveUser,
   deleteUser,
   getRatings,
@@ -53,6 +54,7 @@ router.route('/settings/rate-limits/reset').post(protect, admin, resetRateLimitS
 router.route('/users').get(protect, admin, getUsers);
 router.route('/users/:id').delete(protect, admin, deleteUser);
 router.route('/jobs').get(protect, admin, getJobs);
+router.route('/jobs/:id').delete(protect, admin, deleteJob);
 router.route('/jobs/:id/approve').put(protect, admin, approveJob);
 router.route('/jobs/:id/details').get(protect, admin, getJobDetails); // New Route
 router.route('/users/:id/approve').put(protect, admin, approveUser);

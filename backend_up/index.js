@@ -17,6 +17,8 @@ const paymentReconciliation = require('./cron/paymentReconciliation');
 const { errorHandler, notFound, handleUnhandledRejections, handleUncaughtExceptions } = require('./middleware/errorHandler');
 const { validateEnv } = require('./config/validateEnv');
 const { securityHeaders, corsOptions, sanitizeRequest, requestLogger } = require('./middleware/security');
+const { protect } = require('./middleware/authMiddleware');
+const { admin } = require('./middleware/adminMiddleware');
 const { apiLimiter, loadRateLimitsFromDb } = require('./middleware/rateLimiter');
 const { performanceMonitoring, getMetrics } = require('./middleware/monitoring');
 const cookieParser = require('cookie-parser');
@@ -96,22 +98,7 @@ app.use(cookieParser());
 app.use(sanitizeRequest);
 
 // Static files - CORS middleware MUST come before express.static
-app.use('/uploads', (req, res, next) => {
-  const origin = req.headers.origin;
-  res.set({
-    'Access-Control-Allow-Origin': origin || '*',
-    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-    'Access-Control-Allow-Headers': 'Origin, X-Requested-With, Content-Type, Accept, Authorization',
-    'Access-Control-Allow-Credentials': origin ? 'true' : 'false'
-  });
-
-  // Handle OPTIONS preflight
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(200);
-  }
-
-  next();
-});
+app.use('/uploads', cors(corsOptions));
 
 // Block public/static access to invoices directory (Invoices are isolated in private storage and served strictly via /api/payments/invoices/:id/pdf)
 app.use('/uploads/invoices', (req, res) => {
@@ -203,26 +190,8 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Metrics endpoint (protected - only in development or with valid auth)
-app.get('/api/metrics', (req, res) => {
-  if (process.env.NODE_ENV === 'production') {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ success: false, message: 'Unauthorized' });
-    }
-    try {
-      const token = authHeader.split(' ')[1];
-      const jwt = require('jsonwebtoken');
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      // Only allow admin access
-      if (!decoded || decoded.role !== 'admin') {
-        return res.status(403).json({ success: false, message: 'Forbidden — admin only' });
-      }
-    } catch {
-      return res.status(401).json({ success: false, message: 'Invalid or expired token' });
-    }
-  }
-
+// Metrics endpoint (protected - admin only)
+app.get('/api/metrics', protect, admin, (req, res) => {
   const metrics = getMetrics();
   res.json({
     success: true,

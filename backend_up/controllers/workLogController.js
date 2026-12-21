@@ -1,5 +1,6 @@
 const WorkLog = require('../models/WorkLog');
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const Job = require('../models/Job');
 const { User } = require('../models/User');
 const { getIo } = require('../socket');
@@ -8,6 +9,15 @@ const notificationService = require('../services/notificationService');
 const { translateWorkLog } = require('../services/translationService');
 const { WORKLOG_STATUSES } = require('../constants/statusEnums');
 const { logActivity } = require('../services/activityService');
+
+const sanitizeWorkLogForRoom = (workLog) => {
+  const obj = workLog.toObject ? workLog.toObject() : { ...workLog };
+  delete obj.startOtp;
+  delete obj.endOtp;
+  delete obj.startOtpExpires;
+  delete obj.endOtpExpires;
+  return obj;
+};
 
 // Helper function to find the next pending work log for a worker on a job
 const findActiveWorkLog = async (jobId, workerId) => {
@@ -27,18 +37,52 @@ const findActiveWorkLog = async (jobId, workerId) => {
 };
 
 const createWorkLog = async (req, res) => {
-  console.log('API Hit: createWorkLog', req.body);
   try {
-    const newWorkLog = await WorkLog.create(req.body);
-    console.log('API Response: createWorkLog', newWorkLog);
+    const { job: jobId, worker: workerId, workDate, status } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(jobId) || !mongoose.Types.ObjectId.isValid(workerId) || !workDate) {
+      return res.status(400).json({ message: 'Valid job, worker, and workDate are required' });
+    }
+
+    const job = await Job.findById(jobId).select('employer workers');
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    const isOwner = job.employer.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === 'admin';
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ message: 'Not authorized to create work logs for this job' });
+    }
+
+    const isHiredWorker = job.workers.some((w) => w.workerId && w.workerId.toString() === workerId.toString());
+    if (!isHiredWorker) {
+      return res.status(400).json({ message: 'Worker is not assigned to this job' });
+    }
+
+    const parsedDate = new Date(workDate);
+    if (isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ message: 'Invalid workDate' });
+    }
+
+    const safeStatus = status && WORKLOG_STATUSES.includes(status) ? status : 'pending';
+    const newWorkLog = await WorkLog.create({
+      job: job._id,
+      worker: workerId,
+      employer: job.employer,
+      workDate: parsedDate,
+      status: safeStatus,
+    });
     res.status(201).json(newWorkLog);
   } catch (error) {
+    console.error('Error in createWorkLog:', error.message);
     res.status(500).json({ message: 'Failed to create work log' });
   }
 };
 
 const getWorkLogByJob = async (req, res) => {
-  console.log('API Hit: getWorkLogByJob', req.params.jobId);
+  if (!mongoose.Types.ObjectId.isValid(req.params.jobId)) {
+    return res.status(400).json({ message: 'Invalid job ID' });
+  }
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -63,14 +107,12 @@ const getWorkLogByJob = async (req, res) => {
     }
 
     if (!workLog) {
-      console.log('API Response: getWorkLogByJob', { message: 'No work log found for today or job duration ended' });
       return res.status(404).json({ message: 'No work log found for today or job duration ended' });
     }
 
     const locale = getLocale(req);
     const translatedLog = locale !== 'en' ? await translateWorkLog(workLog, locale) : workLog;
 
-    console.log('API Response: getWorkLogByJob', translatedLog);
     res.json(translatedLog);
 
   } catch (error) {
@@ -80,24 +122,43 @@ const getWorkLogByJob = async (req, res) => {
 };
 
 const updateWorkLog = async (req, res) => {
-  console.log('API Hit: updateWorkLog', req.params.id, req.body);
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid work log ID' });
+  }
   try {
     const workLog = await WorkLog.findById(req.params.id);
-    if (workLog) {
-      workLog.startTime = req.body.startTime || workLog.startTime;
-      workLog.endTime = req.body.endTime || workLog.endTime;
-      workLog.startPhoto = req.body.startPhoto || workLog.startPhoto;
-      workLog.endPhoto = req.body.endPhoto || workLog.endPhoto;
-      workLog.status = req.body.status || workLog.status;
-      const updatedWorkLog = await workLog.save();
-      console.log('API Response: updateWorkLog', updatedWorkLog);
-      res.json(updatedWorkLog);
-    } else {
-      console.log('API Response: updateWorkLog', { message: 'Work log not found' });
-      res.status(404).json({ message: 'Work log not found' });
+    if (!workLog) {
+      return res.status(404).json({ message: 'Work log not found' });
     }
+
+    const isWorker = workLog.worker.toString() === req.user._id.toString();
+    const isEmployer = workLog.employer.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === 'admin';
+
+    if (!isWorker && !isEmployer && !isAdmin) {
+      return res.status(403).json({ message: 'Not authorized to update this work log' });
+    }
+
+    if (req.body.startTime !== undefined) workLog.startTime = req.body.startTime;
+    if (req.body.endTime !== undefined) workLog.endTime = req.body.endTime;
+    if (req.body.startPhoto !== undefined) workLog.startPhoto = req.body.startPhoto;
+    if (req.body.endPhoto !== undefined) workLog.endPhoto = req.body.endPhoto;
+
+    if (req.body.status !== undefined) {
+      if (!WORKLOG_STATUSES.includes(req.body.status)) {
+        return res.status(400).json({ message: 'Invalid work log status' });
+      }
+      // Only employer/admin can set approval/rejection status
+      if (['approved', 'rejected'].includes(req.body.status) && !isEmployer && !isAdmin) {
+        return res.status(403).json({ message: 'Only the employer or admin can approve or reject work logs' });
+      }
+      workLog.status = req.body.status;
+    }
+
+    const updatedWorkLog = await workLog.save();
+    res.json(updatedWorkLog);
   } catch (error) {
-    console.log('API Response: updateWorkLog', { message: 'Server Error' });
+    console.error('Error in updateWorkLog:', error.message);
     res.status(500).json({ message: 'Server Error' });
   }
 };
@@ -198,13 +259,11 @@ const generateStartOtp = async (req, res) => {
     if (workLog.startOtp && !workLog.startOtpVerified) {
       const now = new Date();
       if (workLog.startOtpExpires && now < workLog.startOtpExpires) {
-        // OTP still valid, return it
-        console.log(`Returning existing valid OTP for worker ${workerId} on job ${jobId}: ${workLog.startOtp}`);
-
         const io = getIo();
         const employerId = job.employer.toString();
+        const workLogSafeCached = sanitizeWorkLogForRoom(workLog);
         io.to(`user:${employerId}`).emit('workLogUpdated', { jobId, workerId, workLog });
-        io.to(`job:${jobId}`).emit('workLogUpdated', { jobId, workerId, workLog });
+        io.to(`job:${jobId}`).emit('workLogUpdated', { jobId, workerId, workLog: workLogSafeCached });
 
         return res.json({
           message: 'Start OTP already generated and still valid',
@@ -213,7 +272,6 @@ const generateStartOtp = async (req, res) => {
         });
       }
       // OTP expired, will regenerate below
-      console.log(`OTP expired for worker ${workerId} on job ${jobId}, regenerating...`);
     }
 
 
@@ -223,7 +281,6 @@ const generateStartOtp = async (req, res) => {
 
     workLog.startOtp = otp;
     workLog.startOtpExpires = expires;
-    console.log(`WorkLog before save (generateStartOtp):`, workLog);
     await workLog.save();
 
     const io = getIo();
@@ -231,10 +288,9 @@ const generateStartOtp = async (req, res) => {
     const employerId = job.employer._id ? job.employer._id.toString() : job.employer.toString();
     // Security: send full workLog (with OTP) only to employer's private room
     // Send sanitized workLog (without OTP fields) to the job room
-    const { startOtp: _s, endOtp: _e, startOtpExpires: _se, endOtpExpires: _ee, ...workLogSafe } = workLog.toObject ? workLog.toObject() : workLog;
+    const workLogSafe = sanitizeWorkLogForRoom(workLog);
     io.to(`user:${employerId}`).emit('workLogUpdated', { jobId, workerId, workLog });
     io.to(`job:${jobId}`).emit('workLogUpdated', { jobId, workerId, workLog: workLogSafe });
-    console.log('   ✅ Event emitted successfully');
 
     // Create notification for employer about OTP generation
     await notificationService.createAndSend({
@@ -255,8 +311,6 @@ const generateStartOtp = async (req, res) => {
       }
     });
 
-    console.log(`Development Start Work OTP for worker ${workerId} on job ${jobId}: ${otp}`);
-
     res.json({ message: 'Start OTP generated successfully', otp, workLogId: workLog._id });
 
   } catch (error) {
@@ -269,22 +323,31 @@ const verifyStartOtp = async (req, res) => {
   const { jobId, workerId } = req.params;
   const { otp } = req.body;
 
+  if (!mongoose.Types.ObjectId.isValid(jobId) || !mongoose.Types.ObjectId.isValid(workerId)) {
+    return res.status(400).json({ message: 'Invalid job or worker ID' });
+  }
+  if (workerId !== req.user._id.toString() && req.user.role !== 'admin') {
+    return res.status(403).json({ message: 'Not authorized to verify OTP for this worker' });
+  }
+  const cleanOtp = typeof otp === 'string' ? otp.trim() : '';
+  if (!cleanOtp) {
+    return res.status(400).json({ message: 'OTP is required' });
+  }
+
   try {
-    console.log(`Verifying start OTP for worker ${workerId} on job ${jobId}`);
     const workLog = await findActiveWorkLog(jobId, workerId); // Use helper
 
     if (!workLog) {
       return res.status(404).json({ message: 'Work log not found or not active for today' });
     }
 
-    if (workLog.startOtp !== otp || new Date() > workLog.startOtpExpires) {
-      console.log(`Invalid OTP. Entered: ${otp}, Expected: ${workLog.startOtp}`);
+    if (!workLog.startOtp || !workLog.startOtpExpires || workLog.startOtp !== cleanOtp || new Date() > workLog.startOtpExpires) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
 
     // Use atomic update to prevent race conditions
     const updatedWorkLog = await WorkLog.findOneAndUpdate(
-      { _id: workLog._id, startOtp: otp },
+      { _id: workLog._id, startOtp: cleanOtp },
       {
         $set: { startOtpVerified: true },
         $unset: { startOtp: "", startOtpExpires: "" }
@@ -360,7 +423,6 @@ const generateEndOtp = async (req, res) => {
 
     workLog.endOtp = otp;
     workLog.endOtpExpires = expires;
-    console.log(`WorkLog before save (generateEndOtp):`, workLog);
     await workLog.save();
 
     const io = getIo();
@@ -392,7 +454,9 @@ const generateEndOtp = async (req, res) => {
       }
     });
 
-    console.log(`Development End Work OTP for worker ${workerId} on job ${jobId}: ${otp}`);
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`Development End Work OTP generated for worker ${workerId} on job ${jobId}`);
+    }
 
     res.json({ message: 'End OTP generated successfully', otp });
   } catch (error) {
@@ -406,21 +470,32 @@ const verifyEndOtp = async (req, res) => {
   const { otp } = req.body;
 
   try {
-    console.log(`Verifying end OTP for worker ${workerId} on job ${jobId}`);
+    if (!mongoose.Types.ObjectId.isValid(jobId) || !mongoose.Types.ObjectId.isValid(workerId)) {
+      return res.status(400).json({ message: 'Invalid jobId or workerId' });
+    }
+
+    if (workerId !== req.user._id.toString() && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'User not authorized to verify end OTP for this work log' });
+    }
+
+    const cleanOtp = typeof otp === 'string' ? otp.trim() : '';
+    if (!cleanOtp) {
+      return res.status(400).json({ message: 'OTP is required' });
+    }
+
     const workLog = await findActiveWorkLog(jobId, workerId); // Use helper
 
     if (!workLog) {
       return res.status(404).json({ message: 'Work log not found or not active for today' });
     }
 
-    if (workLog.endOtp !== otp || new Date() > workLog.endOtpExpires) {
-      console.log(`Invalid OTP. Entered: ${otp}, Expected: ${workLog.endOtp}`);
+    if (!workLog.endOtp || workLog.endOtp !== cleanOtp || new Date() > workLog.endOtpExpires) {
       return res.status(400).json({ message: 'Invalid or expired OTP' });
     }
 
     // Use atomic update to prevent race conditions
     const updatedWorkLog = await WorkLog.findOneAndUpdate(
-      { _id: workLog._id, endOtp: otp },
+      { _id: workLog._id, endOtp: cleanOtp },
       {
         $set: { endOtpVerified: true },
         $unset: { endOtp: "", endOtpExpires: "" }
@@ -435,8 +510,9 @@ const verifyEndOtp = async (req, res) => {
     const io = getIo();
     // Safely handle employer ID whether populated or not
     const employerId = updatedWorkLog.employer._id ? updatedWorkLog.employer._id.toString() : updatedWorkLog.employer.toString();
-    io.to(`user:${employerId}`).emit('workLogUpdated', { jobId, workerId, workLog: updatedWorkLog });
-    io.to(`job:${jobId}`).emit('workLogUpdated', { jobId, workerId, workLog: updatedWorkLog });
+    const safeUpdatedWorkLog = sanitizeWorkLogForRoom(updatedWorkLog);
+    io.to(`user:${employerId}`).emit('workLogUpdated', { jobId, workerId, workLog: safeUpdatedWorkLog });
+    io.to(`job:${jobId}`).emit('workLogUpdated', { jobId, workerId, workLog: safeUpdatedWorkLog });
 
     logActivity({
       user: req.user._id,
@@ -460,6 +536,29 @@ const verifyEndOtp = async (req, res) => {
 
 const getWorkLogsByJob = async (req, res) => {
   try {
+    const { jobId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(jobId)) {
+      return res.status(400).json({ message: 'Invalid jobId' });
+    }
+
+    const job = await Job.findById(jobId).select('employer hiredWorkers assignedWorker');
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    const callerId = req.user._id.toString();
+    const isAdmin = req.user.role === 'admin';
+    const isEmployer = job.employer && job.employer.toString() === callerId;
+    const isAssigned = (job.assignedWorker && job.assignedWorker.toString() === callerId) ||
+      (Array.isArray(job.hiredWorkers) && job.hiredWorkers.some((w) => {
+        const wId = w?.worker?._id || w?.worker || w;
+        return wId && wId.toString() === callerId;
+      }));
+
+    if (!isAdmin && !isEmployer && !isAssigned) {
+      return res.status(403).json({ message: 'Not authorized to view work logs for this job' });
+    }
+
     // If user is employer, check for Worklog Access
     if (req.user.role === 'employer') {
       const Subscription = require('../models/Subscription');
@@ -484,7 +583,14 @@ const getWorkLogsByJob = async (req, res) => {
       }
     }
 
-    const workLogs = await WorkLog.find({ job: req.params.jobId }).populate('worker', 'name mobile');
+    let query = WorkLog.find({ job: jobId })
+      .populate('worker', 'name mobile')
+      .sort({ workDate: -1 })
+      .limit(200);
+    if (!isAdmin && !isEmployer) {
+      query = query.select('-startOtp -endOtp');
+    }
+    const workLogs = await query;
 
     const locale = getLocale(req);
     const translatedLogs = locale !== 'en'
@@ -678,7 +784,6 @@ const updateWorkLogPhoto = async (req, res) => {
     const locale = getLocale(req);
     const finalLog = locale !== 'en' ? await translateWorkLog(updatedWorkLog, locale) : updatedWorkLog;
 
-    console.log('WorkLog before sending response:', finalLog);
     res.json(finalLog);
   } catch (error) {
     console.error('Error updating work log photo:', error);
@@ -689,6 +794,7 @@ const updateWorkLogPhoto = async (req, res) => {
 const getWorkLogsForWorker = async (req, res) => {
   try {
     const workLogs = await WorkLog.find({ worker: req.user._id })
+      .select('-startOtp -endOtp')
       .populate({
         path: 'job',
         select: 'title employer',
@@ -698,7 +804,8 @@ const getWorkLogsForWorker = async (req, res) => {
           select: 'name companyName'
         }
       })
-      .sort({ workDate: 1 });
+      .sort({ workDate: 1 })
+      .limit(200);
 
     const locale = getLocale(req);
     const translatedLogs = locale !== 'en'

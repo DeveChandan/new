@@ -22,6 +22,7 @@ import {
   ShieldCheck,
   Building2,
   Smartphone,
+  HardHat,
   Award,
   AlertTriangle,
   ChevronRight,
@@ -30,14 +31,32 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { isAuthenticated } from "@/lib/auth"
 import { useTranslations } from 'next-intl'
 import PublicNavbar from "@/components/PublicNavbar"
+import SocialPostsSection from "@/components/SocialPostsSection"
 import dynamic from "next/dynamic"
 
 const ThreeBackground = dynamic(() => import("@/components/ThreeBackground"), {
   ssr: false,
 })
 import { workerTypeSkills } from "@/lib/worker-data"
+import {
+  ANDROID_PACKAGE_NAME,
+  APP_DISPLAY_NAME,
+  BRAND_NAME,
+  COMPANY_NAME,
+  PLAY_STORE_URL,
+  SITE_URL,
+  SUPPORT_EMAIL,
+} from "@/lib/seo"
 
 interface SiteStats {
   totalUsers: string
@@ -90,6 +109,22 @@ export default function LandingPage() {
   const [selectedWorkerType, setSelectedWorkerType] = useState("")
   const [selectedCity, setSelectedCity] = useState("All Cities")
   const [howItWorksTab, setHowItWorksTab] = useState<"worker" | "employer">("worker")
+  const [showWelcomeModal, setShowWelcomeModal] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    if (!isAuthenticated() && sessionStorage.getItem("ss_welcome_dismissed") !== "1") {
+      const timer = setTimeout(() => setShowWelcomeModal(true), 500)
+      return () => clearTimeout(timer)
+    }
+  }, [])
+
+  const handleCloseWelcomeModal = (open: boolean) => {
+    setShowWelcomeModal(open)
+    if (!open && typeof window !== "undefined") {
+      sessionStorage.setItem("ss_welcome_dismissed", "1")
+    }
+  }
 
   // Dynamic Site Stats from DB (/api/site/stats)
   const [stats, setStats] = useState<SiteStats>({
@@ -241,39 +276,79 @@ export default function LandingPage() {
   const orgSchema = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "name": "Shramik Seva",
-    "url": "https://shramik-seva.com",
-    "logo": "https://shramik-seva.com/logo.png",
-    "description": "India's premier skilled worker and daily wage employment portal with direct HR messaging, verified worker hiring, and GPS shift logs."
+    "name": BRAND_NAME,
+    "legalName": COMPANY_NAME,
+    "alternateName": ["Shramik Seva", APP_DISPLAY_NAME, "ShramikSeva"],
+    "url": SITE_URL,
+    "logo": `${SITE_URL}/logo.png`,
+    "sameAs": [PLAY_STORE_URL],
+    "contactPoint": {
+      "@type": "ContactPoint",
+      "telephone": "+91-9305651274",
+      "email": SUPPORT_EMAIL,
+      "contactType": "customer support",
+      "areaServed": "IN",
+      "availableLanguage": ["en", "hi", "bn", "te", "ta", "mr", "gu", "kn", "ml", "pa", "or", "as"]
+    },
+    "description": "India's skilled worker and daily wage employment portal with direct HR messaging, verified worker hiring, and GPS shift logs."
   }
 
   const webSiteSchema = {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "name": "Shramik Seva",
-    "url": "https://shramik-seva.com",
+    "name": BRAND_NAME,
+    "alternateName": APP_DISPLAY_NAME,
+    "url": SITE_URL,
     "potentialAction": {
       "@type": "SearchAction",
-      "target": "https://shramik-seva.com/jobs?search={search_term_string}",
+      "target": `${SITE_URL}/en/jobs?keyword={search_term_string}`,
       "query-input": "required name=search_term_string"
     }
+  }
+
+  const mobileAppSchema = {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    "name": APP_DISPLAY_NAME,
+    "alternateName": ["Shramik Seva App", "Shramik Seva Android App"],
+    "operatingSystem": "ANDROID",
+    "applicationCategory": "BusinessApplication",
+    "downloadUrl": PLAY_STORE_URL,
+    "installUrl": PLAY_STORE_URL,
+    "url": `${SITE_URL}/en/download`,
+    "sameAs": [PLAY_STORE_URL],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "INR"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": COMPANY_NAME,
+      "url": SITE_URL
+    },
+    "identifier": ANDROID_PACKAGE_NAME
   }
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-clip font-sans antialiased selection:bg-primary/20 selection:text-primary">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema).replace(/</g, '\\u003c') }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema).replace(/</g, '\\u003c') }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(mobileAppSchema).replace(/</g, '\\u003c') }}
       />
 
       <PublicNavbar isHomePage />
 
       {/* ================= HERO SECTION ================= */}
-      <section className="relative pt-6 sm:pt-12 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden z-10 dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(99,102,241,0.12),transparent)]">
+      <section className="relative pt-6 sm:pt-10 pb-8 sm:pb-10 px-4 sm:px-6 lg:px-8 overflow-hidden z-10 dark:bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,rgba(99,102,241,0.12),transparent)]">
         <ThreeBackground />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/40 to-background pointer-events-none z-0" />
 
@@ -282,7 +357,7 @@ export default function LandingPage() {
             variants={containerVariants}
             initial="hidden"
             animate="visible"
-            className="text-center max-w-4xl mx-auto mb-10 sm:mb-12"
+            className="text-center max-w-4xl mx-auto"
           >
             {/* Trust Pill Badge */}
             <motion.div variants={itemVariants} className="inline-flex items-center gap-2 mb-5 px-4 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 backdrop-blur-md shadow-sm">
@@ -368,9 +443,7 @@ export default function LandingPage() {
                 "Plumbers",
                 "Rajmistri (Masons)",
                 "Carpenters",
-                "Welders",
-                "Facility Manager",
-                "Nurse"
+                "Welders"
               ].map((trade) => (
                 <button
                   key={trade}
@@ -382,26 +455,72 @@ export default function LandingPage() {
                 </button>
               ))}
             </motion.div>
-          </motion.div>
 
-          {/* DUAL PATH HERO CARDS (WorkIndia Archetype) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-8 max-w-5xl mx-auto pt-2">
+            {/* Compact Dual CTA & Live Trust Bar */}
+            <motion.div variants={itemVariants} className="mt-7 flex flex-col items-center gap-4">
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link href="/auth/register?role=worker">
+                  <Button className="h-11 px-6 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-600/20 gap-2">
+                    <HardHat className="w-4 h-4" />
+                    <span>Looking for a Job? (100% Free)</span>
+                  </Button>
+                </Link>
+                <Link href="/auth/register?role=employer">
+                  <Button variant="outline" className="h-11 px-6 rounded-full border-primary/40 bg-card/80 hover:bg-primary/5 font-bold text-xs sm:text-sm gap-2">
+                    <Building2 className="w-4 h-4 text-primary" />
+                    <span>Want to Hire Staff?</span>
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="inline-flex flex-wrap items-center justify-center gap-3 sm:gap-5 px-5 py-2.5 rounded-2xl bg-card/70 border border-border/70 backdrop-blur-sm text-xs text-muted-foreground shadow-2xs">
+                <span className="inline-flex items-center gap-2">
+                  <Users className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span><strong className="text-foreground">{stats.totalWorkers}</strong> Verified Workers</span>
+                </span>
+                <span className="hidden sm:inline-block h-3.5 w-px bg-border" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2">
+                  <Briefcase className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <span><strong className="text-foreground">{stats.activeJobs}</strong> Active Jobs</span>
+                </span>
+                <span className="hidden sm:inline-block h-3.5 w-px bg-border" aria-hidden="true" />
+                <span className="inline-flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>Avg. Hire <strong className="text-foreground">{stats.avgHireTime}</strong></span>
+                </span>
+              </div>
+            </motion.div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* WORKINDIA-STYLE ROLE SELECTION WELCOME POPUP */}
+      <Dialog open={showWelcomeModal} onOpenChange={handleCloseWelcomeModal}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto p-5 sm:p-8 rounded-3xl border-border/80 bg-background/95 backdrop-blur-xl">
+          <DialogHeader className="text-center sm:text-center space-y-1.5 pb-2">
+            <DialogTitle className="text-2xl sm:text-3xl font-black tracking-tight">
+              Welcome to Shramik Seva
+            </DialogTitle>
+            <DialogDescription className="text-xs sm:text-sm text-muted-foreground">
+              Choose how you want to get started — 100% free for job seekers, direct hiring for employers.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pt-2">
             {/* CARD 1: JOB SEEKER PATH */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-emerald-500/10 via-card to-background border-2 border-emerald-500/30 dark:border-emerald-500/50 shadow-xl dark:shadow-2xl dark:shadow-black/50 overflow-hidden flex flex-col justify-between group hover:border-emerald-500/60 dark:hover:border-emerald-400/80 transition-all duration-300"
-            >
-              <div className="space-y-4">
+            <div className="relative p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-card to-background border-2 border-emerald-500/30 dark:border-emerald-500/50 shadow-lg flex flex-col justify-between hover:border-emerald-500/60 transition-all duration-300">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="px-3 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    🟢 100% Free • Job Seeker
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                    100% Free • Job Seeker
                   </span>
-                  <span className="text-2xl">👷</span>
+                  <span className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                    <HardHat className="w-5 h-5" />
+                  </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-black text-foreground">
+                <h2 className="text-xl sm:text-2xl font-black text-foreground">
                   Looking for a Job?
                 </h2>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -415,7 +534,7 @@ export default function LandingPage() {
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Daily wage & monthly jobs matching your trade</span>
+                    <span>Daily wage &amp; monthly jobs matching your trade</span>
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -424,32 +543,30 @@ export default function LandingPage() {
                 </ul>
               </div>
 
-              <div className="pt-6 mt-4 border-t border-border/50">
-                <Link href="/auth/register?role=worker" className="block">
-                  <Button className="w-full h-12 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 gap-2">
+              <div className="pt-5 mt-4 border-t border-border/50">
+                <Link href="/auth/register?role=worker" className="block" onClick={() => handleCloseWelcomeModal(false)}>
+                  <Button className="w-full h-11 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/20 gap-2">
                     <span>Register as Job Seeker (100% Free)</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
                 </Link>
               </div>
-            </motion.div>
+            </div>
 
             {/* CARD 2: EMPLOYER / RECRUITER PATH */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-              className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-primary/10 via-card to-background border-2 border-primary/30 dark:border-primary/50 shadow-xl dark:shadow-2xl dark:shadow-black/50 overflow-hidden flex flex-col justify-between group hover:border-primary/60 dark:hover:border-primary/80 transition-all duration-300"
-            >
-              <div className="space-y-4">
+            <div className="relative p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-primary/10 via-card to-background border-2 border-primary/30 dark:border-primary/50 shadow-lg flex flex-col justify-between hover:border-primary/60 transition-all duration-300">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="px-3 py-1 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary border border-primary/20">
-                    ⚡ Instant Direct Staff Hiring
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-primary/10 text-primary border border-primary/20">
+                    <Zap className="w-3.5 h-3.5" />
+                    Instant Direct Staff Hiring
                   </span>
-                  <span className="text-2xl">🏢</span>
+                  <span className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <Building2 className="w-5 h-5" />
+                  </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-black text-foreground">
+                <h2 className="text-xl sm:text-2xl font-black text-foreground">
                   Want to Hire Staff?
                 </h2>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
@@ -467,23 +584,33 @@ export default function LandingPage() {
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                    <span>Real-time GPS shift logs & timesheet tracking</span>
+                    <span>Real-time GPS shift logs &amp; timesheet tracking</span>
                   </li>
                 </ul>
               </div>
 
-              <div className="pt-6 mt-4 border-t border-border/50">
-                <Link href="/auth/register?role=employer" className="block">
-                  <Button className="w-full h-12 rounded-xl text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 gap-2">
+              <div className="pt-5 mt-4 border-t border-border/50">
+                <Link href="/auth/register?role=employer" className="block" onClick={() => handleCloseWelcomeModal(false)}>
+                  <Button className="w-full h-11 rounded-xl text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-lg shadow-primary/20 gap-2">
                     <span>Post a Job / Hire Staff</span>
                     <ArrowRight className="w-4 h-4" />
                   </Button>
                 </Link>
               </div>
-            </motion.div>
+            </div>
           </div>
-        </div>
-      </section>
+
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() => handleCloseWelcomeModal(false)}
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-4 cursor-pointer"
+            >
+              Continue browsing Shramik Seva
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
 
       {/* ================= BROWSE BY CITY ================= */}
@@ -623,24 +750,26 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={() => setHowItWorksTab("worker")}
-                className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+                className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold transition-all ${
                   howItWorksTab === "worker"
                     ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                👷 For Job Seekers
+                <HardHat className="w-3.5 h-3.5" />
+                For Job Seekers
               </button>
               <button
                 type="button"
                 onClick={() => setHowItWorksTab("employer")}
-                className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+                className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold transition-all ${
                   howItWorksTab === "employer"
                     ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                🏢 For Employers
+                <Building2 className="w-3.5 h-3.5" />
+                For Employers
               </button>
             </div>
           </div>
@@ -795,14 +924,18 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ================= ADMIN-MANAGED FACEBOOK & INSTAGRAM POSTS ================= */}
+      <SocialPostsSection />
+
       {/* ================= MOBILE APP SHOWCASE BANNER ================= */}
       <section className="py-10 px-4 sm:px-6 lg:px-8 relative z-10 my-6">
         <div className="max-w-5xl mx-auto">
           <div className="relative p-8 sm:p-12 rounded-3xl bg-gradient-to-r from-primary via-indigo-900 to-slate-900 dark:from-primary/90 dark:via-indigo-950 dark:to-slate-950 text-white shadow-2xl border-2 border-primary/30 dark:border-primary/50 overflow-hidden">
             <div className="flex flex-col md:flex-row items-center justify-between gap-8">
               <div className="space-y-4 max-w-xl text-center md:text-left">
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white border border-white/20">
-                  📱 Mobile App for Android
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-white border border-white/20">
+                  <Smartphone className="w-3.5 h-3.5" />
+                  Mobile App for Android
                 </span>
                 <h3 className="text-2xl sm:text-4xl font-black tracking-tight">
                   Carry Shramik Seva Right in Your Pocket
@@ -907,12 +1040,12 @@ export default function LandingPage() {
             <div>
               <h4 className="font-bold text-xs uppercase tracking-widest text-foreground mb-4">Trades We Serve</h4>
               <ul className="space-y-2.5 text-xs text-muted-foreground">
-                <li><Link href="/jobs?workerType=Security%20guards" className="hover:text-primary transition-colors">Security Guards</Link></li>
-                <li><Link href="/jobs?workerType=Electricians" className="hover:text-primary transition-colors">Electricians</Link></li>
-                <li><Link href="/jobs?workerType=Housekeepers" className="hover:text-primary transition-colors">Housekeepers</Link></li>
-                <li><Link href="/jobs?workerType=Plumbers" className="hover:text-primary transition-colors">Plumbers</Link></li>
-                <li><Link href="/jobs?workerType=Rajmistri%20(Masons)" className="hover:text-primary transition-colors">Rajmistri (Masons)</Link></li>
-                <li><Link href="/jobs?workerType=Carpenters" className="hover:text-primary transition-colors">Carpenters</Link></li>
+                <li><Link href="/trades/security-guards" className="hover:text-primary transition-colors">Security Guards</Link></li>
+                <li><Link href="/trades/electricians" className="hover:text-primary transition-colors">Electricians</Link></li>
+                <li><Link href="/trades/housekeepers" className="hover:text-primary transition-colors">Housekeepers</Link></li>
+                <li><Link href="/trades/plumbers" className="hover:text-primary transition-colors">Plumbers</Link></li>
+                <li><Link href="/trades/rajmistri-masons" className="hover:text-primary transition-colors">Rajmistri (Masons)</Link></li>
+                <li><Link href="/trades/carpenters" className="hover:text-primary transition-colors">Carpenters</Link></li>
               </ul>
             </div>
 
@@ -933,9 +1066,9 @@ export default function LandingPage() {
             <div>
               <h4 className="font-bold text-xs uppercase tracking-widest text-foreground mb-4">Quick Links</h4>
               <ul className="space-y-2.5 text-xs text-muted-foreground">
+                <li><Link href="/download" className="hover:text-primary transition-colors">Android App (Play Store)</Link></li>
                 <li><Link href="/auth/register?role=employer" className="hover:text-primary transition-colors">Post a Job</Link></li>
                 <li><Link href="/auth/register?role=worker" className="hover:text-primary transition-colors">Worker Registration</Link></li>
-                <li><Link href="/auth/login" className="hover:text-primary transition-colors">Login / Sign In</Link></li>
                 <li><Link href="/subscriptions" className="hover:text-primary transition-colors">Employer Pricing</Link></li>
                 <li><Link href="/about" className="hover:text-primary transition-colors">About Us</Link></li>
                 <li><Link href="/contact" className="hover:text-primary transition-colors">Contact & Fraud Helpline</Link></li>

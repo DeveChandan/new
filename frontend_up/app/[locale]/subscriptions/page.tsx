@@ -129,7 +129,7 @@ export default function SubscriptionsPage() {
               <div>
                 <h3 className="text-lg font-semibold text-foreground mb-1">Current Subscription</h3>
                 <p className="text-sm text-muted-foreground">
-                  {plans.find(p => p.planKey === currentSubscription.plan)?.name || currentSubscription.plan} -
+                  {plans.find(p => p.planKey === (currentSubscription.planType || currentSubscription.plan))?.name || currentSubscription.planType || currentSubscription.plan} -
                   <span className={`ml-1 font-bold ${new Date(currentSubscription.endDate) < new Date() ? 'text-destructive' : 'text-green-600 dark:text-green-400'}`}>
                     {new Date(currentSubscription.endDate) < new Date() ? 'Expired' : (currentSubscription.status === 'active' ? '✓ Active' : currentSubscription.status)}
                   </span>

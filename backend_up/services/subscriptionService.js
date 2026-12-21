@@ -322,15 +322,15 @@ const autoGenerateInvoice = async (subscription, employer, planConfig, upgradeCr
 
     // Generate PDF
     try {
-        const pdfPath = await pdfService.generateInvoicePDF(invoice, employer);
-        invoice.pdfUrl = pdfPath;
+        const pdfUrl = await pdfService.generateInvoicePDF(invoice, employer);
+        invoice.pdfUrl = pdfUrl;
         await invoice.save();
 
         await emailService.sendInvoiceEmail({
             to: employer.email,
             employerName: employer.name,
             invoice,
-            pdfPath,
+            pdfPath: `storage/invoices/${invoice.invoiceNumber}.pdf`,
         });
         invoice.emailSent = true;
         await invoice.save();

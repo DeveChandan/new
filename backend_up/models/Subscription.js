@@ -82,4 +82,7 @@ subscriptionSchema.virtual('plan').get(function () {
 
 const Subscription = mongoose.model('Subscription', subscriptionSchema);
 
+subscriptionSchema.index({ employer: 1, status: 1, endDate: 1 });
+subscriptionSchema.index({ unlockedWorkers: 1 });
+
 module.exports = Subscription;

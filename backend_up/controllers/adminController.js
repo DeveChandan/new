@@ -16,6 +16,7 @@ const Setting = require('../models/Setting');
 const { updateActiveRateLimits, getActiveRateLimits, DEFAULT_RATE_LIMITS } = require('../middleware/rateLimiter');
 const { logActivity } = require('../services/activityService');
 const notificationService = require('../services/notificationService');
+const { escapeRegex } = require('../utils');
 const mongoose = require('mongoose');
 const dayjs = require('dayjs'); // Import dayjs
 
@@ -259,8 +260,8 @@ const getUsers = async (req, res) => {
     const { name, role, startDate, endDate, page = 1, pageSize = 10 } = req.query;
     let query = {};
 
-    if (name) {
-      query.name = { $regex: name, $options: 'i' };
+    if (typeof name === 'string' && name.trim()) {
+      query.name = { $regex: escapeRegex(name.trim()), $options: 'i' };
     }
     if (role && (role === 'worker' || role === 'employer')) {
       query.role = role;
@@ -301,53 +302,104 @@ const getUsers = async (req, res) => {
 };
 
 const getJobs = async (req, res) => {
-  console.log('API Hit: getJobs', req.query);
   try {
-    const { title, status, workType, startDate, endDate, page = 1, pageSize = 10 } = req.query;
-    let query = {};
+    const { title, status, workType, startDate, endDate } = req.query;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const pageSize = Math.min(100, Math.max(1, parseInt(req.query.pageSize, 10) || 10));
+    const query = {};
 
-    if (title) {
-      query.title = { $regex: title, $options: 'i' };
+    if (typeof title === 'string' && title.trim()) {
+      const { escapeRegex } = require('../utils');
+      query.title = { $regex: escapeRegex(title.trim()), $options: 'i' };
     }
-    if (status) {
-      query.status = status;
+    if (typeof status === 'string' && status.trim()) {
+      query.status = status.trim();
     }
-    if (workType) {
-      query.workType = workType;
+    if (typeof workType === 'string' && workType.trim()) {
+      query.workType = workType.trim();
     }
 
     let createdAtQuery = {};
     if (startDate) {
       const startOfDay = new Date(startDate);
-      startOfDay.setUTCHours(0, 0, 0, 0);
-      createdAtQuery.$gte = startOfDay;
+      if (!isNaN(startOfDay.getTime())) {
+        startOfDay.setUTCHours(0, 0, 0, 0);
+        createdAtQuery.$gte = startOfDay;
+      }
     }
     if (endDate) {
       const endOfDay = new Date(endDate);
-      endOfDay.setUTCHours(23, 59, 59, 999);
-      createdAtQuery.$lte = endOfDay;
+      if (!isNaN(endOfDay.getTime())) {
+        endOfDay.setUTCHours(23, 59, 59, 999);
+        createdAtQuery.$lte = endOfDay;
+      }
     }
     if (Object.keys(createdAtQuery).length > 0) {
       query.createdAt = createdAtQuery;
     }
 
-    const skip = (Number(page) - 1) * Number(pageSize);
+    const skip = (page - 1) * pageSize;
     const totalJobs = await Job.countDocuments(query);
     const jobs = await Job.find(query)
       .populate('employer', 'name companyName')
       .populate('workers.workerId', 'name email mobile')
-      .sort({ createdAt: -1 }) // Sort by creation date, newest first
+      .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(Number(pageSize));
+      .limit(pageSize);
 
     res.json({
       jobs,
-      page: Number(page),
-      pages: Math.ceil(totalJobs / Number(pageSize)),
+      page,
+      pages: Math.ceil(totalJobs / pageSize),
       totalJobs,
     });
   } catch (error) {
     console.error('Error in getJobs:', error);
+    res.status(500).json({ message: 'Server Error' });
+  }
+};
+
+const deleteJob = async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid job ID' });
+  }
+
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const job = await Job.findById(req.params.id).session(session);
+    if (!job) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    await Application.deleteMany({ job: job._id }).session(session);
+    await WorkLog.deleteMany({ job: job._id }).session(session);
+    await Dispute.deleteMany({ job: job._id }).session(session);
+    await Job.findByIdAndDelete(job._id).session(session);
+
+    await session.commitTransaction();
+    session.endSession();
+
+    logActivity({
+      user: req.user._id,
+      userName: req.user.name,
+      userMobile: req.user.mobile,
+      role: 'admin',
+      action: 'JOB_DELETED',
+      category: 'job',
+      description: `Admin deleted job "${job.title}"`,
+      metadata: { jobId: job._id, title: job.title },
+      req
+    });
+
+    res.json({ message: 'Job and associated records removed' });
+  } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
+    console.error('Error in deleteJob:', error);
     res.status(500).json({ message: 'Server Error' });
   }
 };
@@ -518,8 +570,8 @@ const getDocuments = async (req, res) => {
     let documents;
     let totalDocuments;
 
-    if (documentName) {
-      query.name = { $regex: documentName, $options: 'i' };
+    if (typeof documentName === 'string' && documentName.trim()) {
+      query.name = { $regex: escapeRegex(documentName.trim()), $options: 'i' };
     }
     if (status) {
       query.status = status;
@@ -530,7 +582,8 @@ const getDocuments = async (req, res) => {
 
     const skip = (Number(page) - 1) * Number(pageSize);
 
-    if (userName) {
+    if (typeof userName === 'string' && userName.trim()) {
+      const safeUserName = escapeRegex(userName.trim());
       // Use aggregation pipeline for userName filter
       const pipeline = [
         { $match: query }, // Apply initial filters
@@ -545,7 +598,7 @@ const getDocuments = async (req, res) => {
         { $unwind: '$userDetails' },
         {
           $match: {
-            'userDetails.name': { $regex: userName, $options: 'i' },
+            'userDetails.name': { $regex: safeUserName, $options: 'i' },
           },
         },
         { $sort: { createdAt: -1 } }, // Sort by upload date, newest first
@@ -583,7 +636,7 @@ const getDocuments = async (req, res) => {
         { $unwind: '$userDetails' },
         {
           $match: {
-            'userDetails.name': { $regex: userName, $options: 'i' },
+            'userDetails.name': { $regex: safeUserName, $options: 'i' },
           },
         },
         { $count: 'total' },
@@ -704,7 +757,7 @@ const deleteUser = async (req, res) => {
       await Document.deleteMany({ user: userId }).session(session);
       await Rating.deleteMany({ $or: [{ user: userId }, { ratedBy: userId }] }).session(session);
 
-      const conversations = await Conversation.find({ participants: userId }).session(session);
+      const conversations = await Conversation.find({ members: userId }).session(session);
       const conversationIds = conversations.map(c => c._id);
       if (conversationIds.length > 0) {
         await Message.deleteMany({ conversationId: { $in: conversationIds } }).session(session);
@@ -888,32 +941,37 @@ const getAnalytics = async (req, res) => {
 
 const getWorklogsByWorker = async (req, res) => {
   try {
-    const { search, date, status } = req.query; // Get date and status from query
+    const { search, date, status } = req.query;
 
-    let workerQuery = { role: 'worker' };
-    if (search) {
-      workerQuery.name = { $regex: search, $options: 'i' };
+    const workerQuery = { role: 'worker' };
+    if (typeof search === 'string' && search.trim()) {
+      const { escapeRegex } = require('../utils');
+      workerQuery.name = { $regex: escapeRegex(search.trim()), $options: 'i' };
     }
-    const workers = await User.find(workerQuery);
+    const workers = await User.find(workerQuery).select('name profilePicture').limit(100);
 
     const workersWithWorklogs = await Promise.all(
       workers.map(async (worker) => {
-        let worklogFilter = { worker: worker._id };
+        const worklogFilter = { worker: worker._id };
 
         if (date) {
-          const startOfDay = new Date(date);
-          startOfDay.setUTCHours(0, 0, 0, 0);
-          const endOfDay = new Date(date);
-          endOfDay.setUTCHours(23, 59, 59, 999);
-          worklogFilter.workDate = { $gte: startOfDay, $lte: endOfDay };
+          const parsedDate = new Date(date);
+          if (!isNaN(parsedDate.getTime())) {
+            const startOfDay = new Date(parsedDate);
+            startOfDay.setUTCHours(0, 0, 0, 0);
+            const endOfDay = new Date(parsedDate);
+            endOfDay.setUTCHours(23, 59, 59, 999);
+            worklogFilter.workDate = { $gte: startOfDay, $lte: endOfDay };
+          }
         }
-        if (status && status !== 'all') {
-          worklogFilter.status = status;
+        if (typeof status === 'string' && status !== 'all' && status.trim()) {
+          worklogFilter.status = status.trim();
         }
 
-        const worklogs = await WorkLog.find(worklogFilter) // Apply filters here
+        const worklogs = await WorkLog.find(worklogFilter)
           .populate('job', 'title')
-          .sort({ workDate: -1 });
+          .sort({ workDate: -1 })
+          .limit(100);
 
         const worklogsByDate = worklogs.reduce((acc, log) => {
           const logDate = dayjs(log.workDate).format('YYYY-MM-DD');
@@ -940,13 +998,13 @@ const getWorklogsByWorker = async (req, res) => {
 };
 
 const getAllDisputes = async (req, res) => {
-  console.log('API Hit: getAllDisputes');
   try {
     const disputes = await Dispute.find({})
       .populate('job', 'title')
       .populate('reportedBy', 'name email')
-      .populate('reportedUser', 'name email');
-    console.log('API Response: getAllDisputes', disputes);
+      .populate('reportedUser', 'name email')
+      .sort({ createdAt: -1 })
+      .limit(200);
     res.json(disputes);
   } catch (error) {
     console.error('Error in getAllDisputes:', error);
@@ -1008,7 +1066,7 @@ const getWorklogsForSingleWorker = async (req, res) => {
         { $unwind: { path: '$jobDetails.employerDetails', preserveNullAndEmptyArrays: true } }, // Use preserveNullAndEmptyArrays if employer might be missing
         {
           $match: {
-            'jobDetails.title': { $regex: jobTitle, $options: 'i' },
+            'jobDetails.title': { $regex: typeof jobTitle === 'string' ? escapeRegex(jobTitle.trim()) : '', $options: 'i' },
           },
         },
         {
@@ -1136,10 +1194,13 @@ const getJobDetails = async (req, res) => {
 };
 
 const getAdminConversationMessages = async (req, res) => {
-  console.log('API Hit: getAdminConversationMessages', req.params.conversationId);
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.conversationId)) {
+      return res.status(400).json({ message: 'Invalid conversation ID' });
+    }
     const messages = await Message.find({ conversationId: req.params.conversationId })
-      .sort({ createdAt: 1 }); // Sort by creation date (oldest first)
+      .sort({ createdAt: 1 })
+      .limit(200);
     res.json(messages);
   } catch (error) {
     console.error('Error in getAdminConversationMessages:', error);
@@ -1210,12 +1271,13 @@ const getSupportMessages = async (req, res) => {
       query.status = status;
     }
 
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
-        { subject: { $regex: search, $options: 'i' } },
-        { message: { $regex: search, $options: 'i' } }
+        { name: { $regex: safeSearch, $options: 'i' } },
+        { email: { $regex: safeSearch, $options: 'i' } },
+        { subject: { $regex: safeSearch, $options: 'i' } },
+        { message: { $regex: safeSearch, $options: 'i' } }
       ];
     }
 
@@ -1673,6 +1735,7 @@ module.exports = {
   getUsers,
   getJobs,
   approveJob,
+  deleteJob,
   approveUser,
   deleteUser,
   getRatings,

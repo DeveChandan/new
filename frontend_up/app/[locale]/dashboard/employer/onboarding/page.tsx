@@ -115,19 +115,26 @@ export default function EmployerOnboardingPage() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        // In a real app, upload to S3/Cloudinary here. For now, mocking URL or using local if backend supported file upload via this endpoint directly (which it likely handles separate upload usually).
-        // Assuming we have an upload endpoint or we just simulate.
-        // Let's assume we upload to existing upload endpoint if available, but for now validation is key.
-        // I'll simulate a delayed upload success.
+        const formData = new FormData();
+        formData.append("file", file);
+
         setLoading(true);
-        setTimeout(() => {
+        try {
+            const uploaded: any = await apiClient.uploadFile(formData);
+            const fileUrl = uploaded?.url || uploaded?.filePath || uploaded?.data?.url;
+            if (!fileUrl) {
+                throw new Error("Upload did not return a valid file URL");
+            }
             setData(prev => ({
                 ...prev,
-                documents: { ...prev.documents, [docType]: URL.createObjectURL(file) } // Mock URL
+                documents: { ...prev.documents, [docType]: fileUrl }
             }));
-            setLoading(false);
             toast.success("Document uploaded successfully");
-        }, 1000);
+        } catch (err: any) {
+            toast.error(err?.message || "Failed to upload document");
+        } finally {
+            setLoading(false);
+        }
     };
 
     const validateStep = (currentStep: number): string | null => {

@@ -54,45 +54,78 @@ const setTokenCookie = (res, token) => {
 };
 
 const registerUser = async (req, res) => {
-  const { name, email, password, role, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber, qualification, age, expectedSalary } = req.body;
+  try {
+    const { name, email, password, role, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber, qualification, age, expectedSalary } = req.body;
 
-  // Security: only allow worker/employer roles via public registration
-  const ALLOWED_ROLES = ['worker', 'employer'];
-  if (!role || !ALLOWED_ROLES.includes(role)) {
-    return res.status(400).json({ message: 'Invalid role. Must be worker or employer.' });
-  }
+    // Security: only allow worker/employer roles via public registration
+    const ALLOWED_ROLES = ['worker', 'employer'];
+    if (!role || !ALLOWED_ROLES.includes(role)) {
+      return res.status(400).json({ message: 'Invalid role. Must be worker or employer.' });
+    }
 
-  const userExists = await User.findOne({ email });
-  if (userExists) {
-    return res.status(400).json({ message: 'User already exists' });
-  }
+    if (!name || typeof name !== 'string' || !mobile || typeof mobile !== 'string') {
+      return res.status(400).json({ message: 'Name and mobile are required.' });
+    }
+    if (role === 'employer' && (!email || !password)) {
+      return res.status(400).json({ message: 'Email and password are required for employers.' });
+    }
 
-  // Use role-specific discriminator model
-  const UserModel = role === 'worker' ? Worker : Employer;
-  const user = await UserModel.create({ name, email, password, mobile, profilePicture, skills, experience, availability, languages, documents, bankDetails, companyName, businessType, gstNumber, qualification, age, expectedSalary });
+    const dupConditions = [{ mobile: mobile.trim() }];
+    if (typeof email === 'string' && email.trim()) {
+      dupConditions.push({ email: email.trim().toLowerCase() });
+    }
 
-  if (user) {
-    const token = generateToken(user._id);
-    setTokenCookie(res, token);
-    logActivity({
-      user: user._id,
-      userName: user.name,
-      userMobile: user.mobile,
-      role: user.role,
-      action: 'USER_REGISTER',
-      category: 'auth',
-      description: `${user.name} registered as ${user.role}`,
-      req
+    const userExists = await User.findOne({ $or: dupConditions });
+    if (userExists) {
+      return res.status(400).json({ message: 'User already exists' });
+    }
+
+    // Use role-specific discriminator model
+    const UserModel = role === 'worker' ? Worker : Employer;
+    const user = await UserModel.create({
+      name: name.trim(),
+      email: typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : undefined,
+      password,
+      mobile: mobile.trim(),
+      profilePicture,
+      skills,
+      experience,
+      availability,
+      languages,
+      documents,
+      bankDetails,
+      companyName,
+      businessType,
+      gstNumber,
+      qualification,
+      age,
+      expectedSalary
     });
-    res.status(201).json({ _id: user._id, name: user.name, email: user.email, role: user.role, token });
-  } else {
-    res.status(400).json({ message: 'Invalid user data' });
+
+    if (user) {
+      const token = generateToken(user._id);
+      setTokenCookie(res, token);
+      logActivity({
+        user: user._id,
+        userName: user.name,
+        userMobile: user.mobile,
+        role: user.role,
+        action: 'USER_REGISTER',
+        category: 'auth',
+        description: `${user.name} registered as ${user.role}`,
+        req
+      });
+      return res.status(201).json({ _id: user._id, name: user.name, email: user.email, role: user.role, token });
+    }
+    return res.status(400).json({ message: 'Invalid user data' });
+  } catch (error) {
+    console.error('Error in registerUser:', error.message);
+    return res.status(500).json({ message: 'Failed to register user' });
   }
 };
 
 const initiateRegistration = async (req, res) => {
   try {
-    console.log('Initiate Registration Request Body:', JSON.stringify(req.body, null, 2));
     const { name, email, password, role, mobile, workerType, isFresher, gender } = req.body;
     if (!name || !role || !mobile) {
       console.log('Missing basic fields');
@@ -340,28 +373,41 @@ const completeRegistration = async (req, res) => {
 };
 
 const loginUser = async (req, res) => {
-  const { email, password } = req.body;
-  const user = await User.findOne({ email }).select('+password');
-  if (user && (await user.matchPassword(password))) {
-    user.lastLoginAt = new Date();
-    await user.save();
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!email || !password) {
+      return res.status(400).json({ message: 'Email and password are required' });
+    }
 
-    logActivity({
-      user: user._id,
-      userName: user.name,
-      userMobile: user.mobile,
-      role: user.role,
-      action: 'USER_LOGIN',
-      category: 'auth',
-      description: `${user.name} logged in via password`,
-      req
-    });
+    const user = await User.findOne({ email }).select('+password');
+    if (user && (await user.matchPassword(password))) {
+      if (user.isActive === false || ['suspended', 'deactivated'].includes(user.accountStatus)) {
+        return res.status(403).json({ message: 'Account is suspended or deactivated. Please contact support.' });
+      }
 
-    const token = generateToken(user._id);
-    setTokenCookie(res, token);
-    res.json({ _id: user._id, name: user.name, email: user.email, role: user.role, companyName: user.companyName, token });
-  } else {
-    res.status(401).json({ message: 'Invalid email or password' });
+      user.lastLoginAt = new Date();
+      await user.save();
+
+      logActivity({
+        user: user._id,
+        userName: user.name,
+        userMobile: user.mobile,
+        role: user.role,
+        action: 'USER_LOGIN',
+        category: 'auth',
+        description: `${user.name} logged in via password`,
+        req
+      });
+
+      const token = generateToken(user._id);
+      setTokenCookie(res, token);
+      return res.json({ _id: user._id, name: user.name, email: user.email, role: user.role, companyName: user.companyName, token });
+    }
+    return res.status(401).json({ message: 'Invalid email or password' });
+  } catch (error) {
+    console.error('Error in loginUser:', error.message);
+    return res.status(500).json({ message: 'Server error during login' });
   }
 };
 
@@ -477,12 +523,20 @@ const updateUserProfile = async (req, res) => {
         foundedYearVal = Number(foundedYearVal);
       }
 
+      const incomingDocs = incoming.documents && typeof incoming.documents === 'object' ? incoming.documents : null;
       user.companyDetails = {
         ...existing,
-        ...incoming,
+        description: incoming.description !== undefined ? incoming.description : existing.description,
+        website: incoming.website !== undefined ? incoming.website : existing.website,
+        employeeCount: incoming.employeeCount !== undefined ? incoming.employeeCount : existing.employeeCount,
         address: mergedAddress,
         contactPerson: mergedContact,
-        documents: incoming.documents ? { ...existing.documents, ...incoming.documents } : existing.documents,
+        documents: incomingDocs
+          ? {
+              gstCertificate: incomingDocs.gstCertificate !== undefined ? incomingDocs.gstCertificate : existing.documents?.gstCertificate,
+              panCard: incomingDocs.panCard !== undefined ? incomingDocs.panCard : existing.documents?.panCard,
+            }
+          : existing.documents,
         foundedYear: foundedYearVal,
         verificationStatus: existing.verificationStatus || 'pending',
         isProfileComplete: existing.isProfileComplete || false,
@@ -743,16 +797,14 @@ const getEmployerDashboard = async (req, res) => {
 const searchWorkers = async (req, res) => {
   const { keyword, skills, location, availability, workerType, jobId, qualification, language, lat, lng, sortBy } = req.query;
   const query = { role: 'worker' };
-
-  // Debug Log
-  console.log("SearchWorkers requested with JobID:", jobId);
+  const mongoose = require('mongoose');
 
   let refLat = lat ? parseFloat(lat) : null;
   let refLon = lng ? parseFloat(lng) : null;
 
   try {
     // If jobId is provided, prioritize job-based recommendations
-    if (jobId) {
+    if (typeof jobId === 'string' && mongoose.Types.ObjectId.isValid(jobId)) {
       const job = await Job.findById(jobId);
       if (job) {
         // 1. Worker Type Match (Exact)
@@ -782,29 +834,29 @@ const searchWorkers = async (req, res) => {
     console.error("Error applying job-based filters:", err);
   }
 
-  if (keyword) {
-    query.name = { $regex: escapeRegex(keyword), $options: 'i' };
+  if (typeof keyword === 'string' && keyword.trim()) {
+    query.name = { $regex: escapeRegex(keyword.trim()), $options: 'i' };
   }
-  if (skills) {
-    query.skills = { $in: skills.split(',') };
+  if (typeof skills === 'string' && skills.trim()) {
+    query.skills = { $in: skills.split(',').map(s => s.trim()).filter(Boolean) };
   }
-  if (location) {
-    query.locationName = { $regex: escapeRegex(location), $options: 'i' };
+  if (typeof location === 'string' && location.trim()) {
+    query.locationName = { $regex: escapeRegex(location.trim()), $options: 'i' };
   }
-  if (availability) {
-    query.availability = availability;
+  if (typeof availability === 'string' && availability.trim()) {
+    query.availability = availability.trim();
   }
-  if (workerType) {
-    query.workerType = workerType;
+  if (typeof workerType === 'string' && workerType.trim()) {
+    query.workerType = workerType.trim();
   }
-  if (qualification) {
-    query.qualification = qualification;
+  if (typeof qualification === 'string' && qualification.trim()) {
+    query.qualification = qualification.trim();
   }
-  if (language) {
-    query.languages = { $in: [language] };
+  if (typeof language === 'string' && language.trim()) {
+    query.languages = { $in: [language.trim()] };
   }
   try {
-    const workers = await User.find(query).select('-password');
+    const workers = await User.find(query).select('-password -bankDetails').limit(100);
 
     let unlockedWorkerIds = new Set();
     if (req.user && req.user.role === 'employer') {
@@ -819,11 +871,20 @@ const searchWorkers = async (req, res) => {
       }
     }
 
-    // Fetch review counts and calculate distance for all found workers
-    const workersWithReviewCount = await Promise.all(workers.map(async (worker) => {
+    const workerIds = workers.map(w => w._id);
+    const ratingCountsAgg = workerIds.length > 0
+      ? await Rating.aggregate([
+          { $match: { user: { $in: workerIds } } },
+          { $group: { _id: '$user', count: { $sum: 1 } } }
+        ])
+      : [];
+    const ratingCountMap = new Map(ratingCountsAgg.map(r => [r._id.toString(), r.count]));
+
+    // Attach review counts and calculate distance for all found workers
+    const workersWithReviewCount = workers.map((worker) => {
       const workerObj = worker.toObject();
-      const reviewCount = await Rating.countDocuments({ user: worker._id });
-      workerObj.reviews = Array.from({ length: reviewCount }); // Fake array to allow .length to work on frontend, or just add reviewCount
+      const reviewCount = ratingCountMap.get(worker._id.toString()) || 0;
+      workerObj.reviews = Array.from({ length: reviewCount });
       workerObj.reviewCount = reviewCount;
 
       const isSelf = req.user && req.user._id.toString() === worker._id.toString();
@@ -851,7 +912,7 @@ const searchWorkers = async (req, res) => {
       }
 
       return workerObj;
-    }));
+    });
 
     if (sortBy === 'distance') {
       workersWithReviewCount.sort((a, b) => {
@@ -869,7 +930,8 @@ const searchWorkers = async (req, res) => {
 
     res.json(finalWorkers);
   } catch (error) {
-    res.status(500).json({ message: 'Server Error', error: error.toString() });
+    console.error('Error in searchWorkers:', error.message);
+    res.status(500).json({ message: 'Server Error' });
   }
 };
 
@@ -925,6 +987,7 @@ const getPublicUserProfile = async (req, res) => {
         const isUnlocked = subscription && subscription.unlockedWorkers && subscription.unlockedWorkers.some(id => id.toString() === user._id.toString());
 
         if (isUnlocked) {
+          delete userObject.bankDetails;
           const finalUser = locale !== 'en' ? await translateUser(userObject, locale) : userObject;
           res.json(finalUser);
           return;
@@ -1211,6 +1274,16 @@ const updateSubscription = async (req, res) => {
 const unlockWorkerProfile = async (req, res) => {
   try {
     const workerId = req.params.id;
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(workerId)) {
+      return res.status(400).json({ message: 'Invalid worker ID' });
+    }
+
+    const targetWorker = await User.findById(workerId).select('role');
+    if (!targetWorker || targetWorker.role !== 'worker') {
+      return res.status(404).json({ message: 'Worker not found' });
+    }
+
     const subscription = req.subscription;
 
     const isAlreadyUnlocked = subscription.unlockedWorkers && subscription.unlockedWorkers.some(id => id.toString() === workerId);
@@ -1241,9 +1314,9 @@ const unlockWorkerProfile = async (req, res) => {
       }
     }
 
-    // Get full worker profile with contact details
+    // Get full worker profile with contact details (excluding password/bankDetails)
     const worker = await User.findById(workerId)
-      .select('+mobile +email') // Include normally hidden fields
+      .select('+mobile +email -password -bankDetails')
       .populate('completedJobs');
 
     if (!worker) {
@@ -1269,7 +1342,8 @@ const unlockWorkerProfile = async (req, res) => {
       maxUnlocks: updatedSubscription.maxDatabaseUnlocks
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error('Error in unlockWorkerProfile:', error.message);
+    res.status(500).json({ message: 'Failed to unlock worker profile' });
   }
 };
 

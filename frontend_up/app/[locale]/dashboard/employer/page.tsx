@@ -50,7 +50,6 @@ export default function EmployerDashboardPage() {
 
 
   const fetchDashboardData = useCallback(async () => {
-    if (document.visibilityState !== 'visible') return;
     try {
       setLoading(true);
       setError("");
@@ -76,7 +75,7 @@ export default function EmployerDashboardPage() {
       setSubscription(subscriptionResponse);
 
       const hasWorklogAccess = subscriptionResponse && (
-        subscriptionResponse.plan === 'premium' ||
+        (subscriptionResponse.planType || subscriptionResponse.plan) === 'premium' ||
         (subscriptionResponse.worklogAccessExpiry && new Date(subscriptionResponse.worklogAccessExpiry) > new Date())
       );
 

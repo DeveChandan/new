@@ -21,6 +21,8 @@ const notificationSchema = new mongoose.Schema({
             'application_approved',
             'application_rejected',
             'new_application',
+            'job_suggestion',
+            'worker_suggestion',
 
             // Hiring
             'hire_request_received',
@@ -37,6 +39,7 @@ const notificationSchema = new mongoose.Schema({
             // Ratings
             'rating_received',
             'rating_prompt',
+            'new_rating',
 
             // Messages
             'new_message',
@@ -52,9 +55,9 @@ const notificationSchema = new mongoose.Schema({
             'payment_failed',
             'subscription_created',
             'subscription_renewed',
-            'subscription_renewed',
             'subscription_expiring',
             'subscription_updated',
+            'subscription_cancelled',
 
             // Job Management
             'job_approved',

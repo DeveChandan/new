@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Rating = require('../models/Rating');
 const { User } = require('../models/User');
 const Job = require('../models/Job');
@@ -10,18 +11,57 @@ const createRating = async (req, res) => {
   const { job, user, rating, review } = req.body;
   const ratedBy = req.user._id;
 
+  if (!mongoose.Types.ObjectId.isValid(job) || !mongoose.Types.ObjectId.isValid(user)) {
+    return res.status(400).json({ message: 'Valid job and user IDs are required' });
+  }
+  const numericRating = Number(rating);
+  if (!Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
+    return res.status(400).json({ message: 'Rating must be a number between 1 and 5' });
+  }
+  if (user.toString() === ratedBy.toString()) {
+    return res.status(400).json({ message: 'You cannot rate yourself' });
+  }
+
   try {
+    const [jobDoc, userToRate] = await Promise.all([
+      Job.findById(job).select('employer workers assignedWorker workType'),
+      User.findById(user)
+    ]);
+
+    if (!jobDoc) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+    if (!userToRate) {
+      return res.status(404).json({ message: 'User to rate not found' });
+    }
+
+    const participantIds = new Set([
+      jobDoc.employer?.toString(),
+      jobDoc.assignedWorker?.toString(),
+      ...(Array.isArray(jobDoc.workers) ? jobDoc.workers.map((w) => (w?.workerId?._id || w?.workerId || w)?.toString()) : [])
+    ].filter(Boolean));
+
+    if (!participantIds.has(ratedBy.toString()) || !participantIds.has(user.toString())) {
+      return res.status(403).json({ message: 'Both users must be participants in this job' });
+    }
+
+    if (jobDoc.workType === 'temporary') {
+      const existingRating = await Rating.findOne({ job, user, ratedBy });
+      if (existingRating) {
+        return res.status(400).json({ message: 'You have already submitted a rating for this job' });
+      }
+    }
+
     const newRating = await Rating.create({
       job,
       user,
       ratedBy,
-      rating,
-      review,
+      rating: numericRating,
+      review: typeof review === 'string' ? review.trim() : undefined,
     });
 
     // Recalculate and update the user's average rating
-    const userToRate = await User.findById(user);
-    const allRatings = await Rating.find({ user });
+    const allRatings = await Rating.find({ user }).select('rating');
     const avgRating = allRatings.reduce((acc, item) => item.rating + acc, 0) / allRatings.length;
     userToRate.rating = avgRating;
     await userToRate.save();
@@ -32,7 +72,7 @@ const createRating = async (req, res) => {
       userRole: userToRate.role,
       type: 'new_rating',
       title: 'You Have a New Rating!',
-      message: `${req.user.name} gave you a ${rating}-star rating.`,
+      message: `${req.user.name} gave you a ${numericRating}-star rating.`,
       relatedId: newRating._id,
       relatedModel: 'Rating',
       actionUrl: `/profile/${user}`

@@ -56,4 +56,16 @@ export function formatDistance(distanceKm: number): string {
   return `${distanceKm.toFixed(1)} km away`;
 }
 
+/**
+ * Validates redirect URLs so only safe same-origin relative paths are followed.
+ */
+export function getSafeRedirectPath(url: string | null | undefined, fallback = "/"): string {
+  if (!url || typeof url !== "string") return fallback;
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return fallback;
+  }
+  return trimmed;
+}
+
 

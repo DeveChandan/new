@@ -28,6 +28,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Share2,
   Activity
 } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -104,6 +105,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { href: "/admin/disputes", icon: Gavel, labelKey: "disputes" },
         { href: "/admin/ratings", icon: Star, labelKey: "ratings" },
         { href: "/admin/testimonials", icon: Sparkles, labelKey: "testimonials" },
+        { href: "/admin/social-posts", icon: Share2, labelKey: "socialPosts", fallbackLabel: "Social Posts" },
       ]
     }
   ]
@@ -206,7 +208,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                         onClick={() => setIsSidebarOpen(false)}
                       >
                         <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground/70"}`} />
-                        <span className="text-sm">{t(item.labelKey)}</span>
+                        <span className="text-sm">
+                          {typeof (t as any).has === "function" && (t as any).has(item.labelKey)
+                            ? t(item.labelKey as any)
+                            : ((item as any).fallbackLabel || item.labelKey)}
+                        </span>
                         {isActive && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary" />}
                       </Button>
                     </Link>
