@@ -49,6 +49,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ isOpen
     }
 
     setLoading(true)
+    // new update 
     try {
       await api.changePassword(currentPassword, newPassword)
       setSuccess(true)
