@@ -36,8 +36,19 @@ import {
     IndianRupee,
     UserX,
     CheckSquare,
-    Square
+    Square,
+    Pencil,
+    Copy,
+    BellRing
 } from 'lucide-react'
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import moment from 'moment'
@@ -190,11 +201,47 @@ export default function NotificationCenterPage() {
     const [annTarget, setAnnTarget] = useState<'all' | 'worker' | 'employer'>('all')
     const [annPlatform, setAnnPlatform] = useState<'all' | 'web' | 'mobile'>('all')
     const [annDismissible, setAnnDismissible] = useState(true)
+    const [annShowBanner, setAnnShowBanner] = useState(true)
+    const [annSendInApp, setAnnSendInApp] = useState(false)
     const [annSendPush, setAnnSendPush] = useState(false)
     const [annActionUrl, setAnnActionUrl] = useState('')
     const [annActionLabel, setAnnActionLabel] = useState('Learn More')
     const [annStartDate, setAnnStartDate] = useState('')
     const [annEndDate, setAnnEndDate] = useState('')
+    const [editingAnnouncementId, setEditingAnnouncementId] = useState<string | null>(null)
+    const [confirmDialog, setConfirmDialog] = useState<{
+        action: 'broadcast' | 'bulk' | 'delete-ann'
+        id?: string
+        heading: string
+        description: string
+    } | null>(null)
+
+    const ANNOUNCEMENT_PRESETS = [
+        {
+            label: 'Maintenance',
+            type: 'maintenance' as const,
+            title: 'Scheduled Maintenance',
+            message: 'Platform services will be briefly unavailable on Sunday from 2:00 AM to 3:00 AM IST for server upgrades.',
+        },
+        {
+            label: 'App Update',
+            type: 'success' as const,
+            title: 'New App Update Available',
+            message: 'Update Shramik Seva on Google Play for faster job alerts, improved shift tracking, and bug fixes.',
+        },
+        {
+            label: 'Festival Wishes',
+            type: 'info' as const,
+            title: 'Greetings from Shramik Seva',
+            message: 'Wishing all our workers and employers health, safety, and success!',
+        },
+        {
+            label: 'Important Alert',
+            type: 'warning' as const,
+            title: 'Important Notice',
+            message: 'Never pay any brokerage or registration fee to anyone claiming to represent Shramik Seva.',
+        },
+    ]
 
     // Dropdown state
     const [openWorkerType, setOpenWorkerType] = useState(false)
@@ -348,7 +395,69 @@ export default function NotificationCenterPage() {
         }
     }
 
-    const handleCreateAnnouncement = async () => {
+    const resetAnnouncementForm = () => {
+        setEditingAnnouncementId(null)
+        setAnnTitle('')
+        setAnnMessage('')
+        setAnnActionUrl('')
+        setAnnActionLabel('Learn More')
+        setAnnStartDate('')
+        setAnnEndDate('')
+        setAnnShowBanner(true)
+        setAnnSendInApp(false)
+        setAnnSendPush(false)
+        setAnnDismissible(true)
+        setAnnType('maintenance')
+        setAnnTarget('all')
+        setAnnPlatform('all')
+    }
+
+    const formatForDateTimeLocal = (iso?: string) => {
+        if (!iso) return ''
+        const d = new Date(iso)
+        if (Number.isNaN(d.getTime())) return ''
+        const pad = (n: number) => String(n).padStart(2, '0')
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    }
+
+    const handleStartEditAnnouncement = (ann: any) => {
+        setEditingAnnouncementId(ann._id)
+        setAnnTitle(ann.title || '')
+        setAnnMessage(ann.message || '')
+        setAnnType(ann.type || 'info')
+        setAnnTarget(ann.targetAudience || 'all')
+        setAnnPlatform(ann.platform || 'all')
+        setAnnDismissible(ann.isDismissible !== false)
+        setAnnShowBanner(ann.isActive !== false)
+        setAnnSendInApp(false)
+        setAnnSendPush(false)
+        setAnnActionUrl(ann.actionUrl || '')
+        setAnnActionLabel(ann.actionLabel || 'Learn More')
+        setAnnStartDate(formatForDateTimeLocal(ann.startDate))
+        setAnnEndDate(formatForDateTimeLocal(ann.endDate))
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    const handleDuplicateAnnouncement = (ann: any) => {
+        setEditingAnnouncementId(null)
+        setAnnTitle(ann.title || '')
+        setAnnMessage(ann.message || '')
+        setAnnType(ann.type || 'info')
+        setAnnTarget(ann.targetAudience || 'all')
+        setAnnPlatform(ann.platform || 'all')
+        setAnnDismissible(ann.isDismissible !== false)
+        setAnnShowBanner(true)
+        setAnnSendInApp(false)
+        setAnnSendPush(false)
+        setAnnActionUrl(ann.actionUrl || '')
+        setAnnActionLabel(ann.actionLabel || 'Learn More')
+        setAnnStartDate('')
+        setAnnEndDate('')
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        toast.info('Copied into composer as a new draft')
+    }
+
+    const executeAnnouncementSubmit = async () => {
         if (!annTitle.trim() || !annMessage.trim()) {
             toast.error('Title and announcement message are required')
             return
@@ -356,35 +465,74 @@ export default function NotificationCenterPage() {
 
         try {
             setCreatingAnnouncement(true)
-            const res = await apiClient.createAnnouncement({
+            const payload = {
                 title: annTitle.trim(),
                 message: annMessage.trim(),
                 type: annType,
                 targetAudience: annTarget,
                 platform: annPlatform,
                 isDismissible: annDismissible,
-                sendPush: annSendPush,
                 actionUrl: annActionUrl.trim() || undefined,
                 actionLabel: annActionLabel.trim() || undefined,
                 startDate: annStartDate || undefined,
                 endDate: annEndDate || undefined,
-            })
+            }
 
-            if (res.success) {
-                toast.success('Service announcement broadcasted successfully!')
-                setAnnTitle('')
-                setAnnMessage('')
-                setAnnActionUrl('')
-                setAnnStartDate('')
-                setAnnEndDate('')
-                setAnnSendPush(false)
-                fetchAnnouncements()
+            if (editingAnnouncementId) {
+                const res = await apiClient.updateAnnouncement(editingAnnouncementId, {
+                    ...payload,
+                    isActive: annShowBanner,
+                })
+                if (res.success) {
+                    toast.success('Announcement updated successfully!')
+                    resetAnnouncementForm()
+                    fetchAnnouncements()
+                    window.dispatchEvent(new Event('shramik:announcements-updated'))
+                }
+            } else {
+                const res = await apiClient.createAnnouncement({
+                    ...payload,
+                    showBanner: annShowBanner,
+                    sendInApp: annSendInApp,
+                    sendPush: annSendPush,
+                })
+                if (res.success) {
+                    toast.success('Service announcement broadcasted successfully!')
+                    resetAnnouncementForm()
+                    fetchAnnouncements()
+                    window.dispatchEvent(new Event('shramik:announcements-updated'))
+                }
             }
         } catch (err: any) {
-            toast.error(err.message || 'Failed to broadcast announcement')
+            toast.error(err.message || 'Failed to save announcement')
         } finally {
             setCreatingAnnouncement(false)
         }
+    }
+
+    const handleCreateAnnouncement = () => {
+        if (!annTitle.trim() || !annMessage.trim()) {
+            toast.error('Title and announcement message are required')
+            return
+        }
+        if (!editingAnnouncementId && !annShowBanner && !annSendInApp && !annSendPush) {
+            toast.error('Select at least one delivery option (Top Banner, In-App, or Mobile Push)')
+            return
+        }
+        if (!editingAnnouncementId && (annSendInApp || annSendPush)) {
+            const channels = [
+                annShowBanner && 'Top Banner',
+                annSendInApp && 'In-App Notification',
+                annSendPush && 'Mobile Push',
+            ].filter(Boolean).join(' + ')
+            setConfirmDialog({
+                action: 'broadcast',
+                heading: 'Confirm Broadcast Delivery',
+                description: `Deliver via ${channels} to ${annTarget === 'all' ? 'all users' : `${annTarget}s`} (${annPlatform})?`,
+            })
+            return
+        }
+        executeAnnouncementSubmit()
     }
 
     const handleToggleAnnouncement = async (id: string) => {
@@ -393,26 +541,39 @@ export default function NotificationCenterPage() {
             if (res.success) {
                 toast.success(res.message || 'Status updated')
                 fetchAnnouncements()
+                window.dispatchEvent(new Event('shramik:announcements-updated'))
             }
         } catch (err: any) {
             toast.error(err.message || 'Failed to update status')
         }
     }
 
-    const handleDeleteAnnouncement = async (id: string) => {
-        if (!window.confirm('Are you sure you want to delete this announcement?')) return
+    const executeDeleteAnnouncement = async (id: string) => {
         try {
             const res = await apiClient.deleteAnnouncement(id)
             if (res.success) {
                 toast.success('Announcement deleted')
+                if (editingAnnouncementId === id) {
+                    resetAnnouncementForm()
+                }
                 fetchAnnouncements()
+                window.dispatchEvent(new Event('shramik:announcements-updated'))
             }
         } catch (err: any) {
             toast.error(err.message || 'Failed to delete announcement')
         }
     }
 
-    const handleSend = async () => {
+    const handleDeleteAnnouncement = (id: string) => {
+        setConfirmDialog({
+            action: 'delete-ann',
+            id,
+            heading: 'Delete Announcement?',
+            description: 'This permanently removes the announcement from the website banner and history.',
+        })
+    }
+
+    const executeBulkSend = async () => {
         try {
             if (!title || !message) {
                 toast.error('Title and message are required')
@@ -462,6 +623,32 @@ export default function NotificationCenterPage() {
         } finally {
             setSending(false)
         }
+    }
+
+    const handleSend = () => {
+        if (!title || !message) {
+            toast.error('Title and message are required')
+            return
+        }
+        if (selectedUsers.length === 0) {
+            toast.error('No recipients selected')
+            return
+        }
+        if (!inApp && !pushNotification && !whatsApp) {
+            toast.error('Select at least one delivery channel')
+            return
+        }
+        const activeChannels = [
+            inApp && 'In-App',
+            pushNotification && 'Mobile Push',
+            whatsApp && 'WhatsApp'
+        ].filter(Boolean).join(', ')
+
+        setConfirmDialog({
+            action: 'bulk',
+            heading: `Send to ${selectedUsers.length} ${activeTab}(s)?`,
+            description: `Channels: ${activeChannels}. Title: "${title}"`,
+        })
     }
 
     if (authLoading) {
@@ -688,11 +875,39 @@ export default function NotificationCenterPage() {
                         {/* Create Announcement Form (2 cols) */}
                         <div className="lg:col-span-2 space-y-6">
                             <Card className="border-border">
-                                <CardHeader>
-                                    <CardTitle className="text-lg flex items-center gap-2">
-                                        <Megaphone className="w-5 h-5 text-amber-500" />
-                                        Broadcast New Service Announcement / Maintenance
-                                    </CardTitle>
+                                <CardHeader className="space-y-3">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                        <CardTitle className="text-lg flex items-center gap-2">
+                                            <Megaphone className="w-5 h-5 text-amber-500" />
+                                            {editingAnnouncementId ? 'Edit Service Announcement' : 'Broadcast New Service Announcement / Maintenance'}
+                                        </CardTitle>
+                                        {editingAnnouncementId && (
+                                            <Button variant="ghost" size="sm" onClick={resetAnnouncementForm} className="h-8 text-xs">
+                                                Cancel Edit
+                                            </Button>
+                                        )}
+                                    </div>
+                                    {!editingAnnouncementId && (
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className="text-[11px] font-medium text-muted-foreground mr-1">Quick presets:</span>
+                                            {ANNOUNCEMENT_PRESETS.map((preset) => (
+                                                <Button
+                                                    key={preset.label}
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 px-2.5 text-[11px]"
+                                                    onClick={() => {
+                                                        setAnnType(preset.type)
+                                                        setAnnTitle(preset.title)
+                                                        setAnnMessage(preset.message)
+                                                    }}
+                                                >
+                                                    {preset.label}
+                                                </Button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </CardHeader>
                                 <CardContent className="space-y-4">
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -795,31 +1010,69 @@ export default function NotificationCenterPage() {
                                         </div>
                                     </div>
 
-                                    <div className="p-3 bg-muted/40 rounded-lg space-y-2 border border-border/50">
-                                        <div className="flex items-center space-x-2">
-                                            <input
-                                                type="checkbox"
-                                                id="dismissibleCheck"
-                                                checked={annDismissible}
-                                                onChange={(e) => setAnnDismissible(e.target.checked)}
-                                                className="w-4 h-4 text-primary rounded"
-                                            />
-                                            <label htmlFor="dismissibleCheck" className="text-xs font-medium cursor-pointer">
-                                                Allow users to dismiss the top banner (Uncheck for critical lockouts)
-                                            </label>
+                                    <div className="p-3.5 bg-muted/40 rounded-lg space-y-3 border border-border/50">
+                                        <div className="text-xs font-semibold text-foreground">
+                                            Delivery Actions
                                         </div>
 
-                                        <div className="flex items-center space-x-2">
-                                            <input
-                                                type="checkbox"
-                                                id="pushBlastCheck"
-                                                checked={annSendPush}
-                                                onChange={(e) => setAnnSendPush(e.target.checked)}
-                                                className="w-4 h-4 text-primary rounded"
-                                            />
-                                            <label htmlFor="pushBlastCheck" className="text-xs font-medium cursor-pointer text-amber-700 dark:text-amber-400">
-                                                Also blast as In-App Notification & Mobile Push to all targeted accounts
-                                            </label>
+                                        <div className="space-y-2">
+                                            <div className="flex items-start space-x-2">
+                                                <input
+                                                    type="checkbox"
+                                                    id="showBannerCheck"
+                                                    checked={annShowBanner}
+                                                    onChange={(e) => setAnnShowBanner(e.target.checked)}
+                                                    className="w-4 h-4 mt-0.5 text-primary rounded"
+                                                />
+                                                <label htmlFor="showBannerCheck" className="text-xs font-medium cursor-pointer">
+                                                    Show as Top Sliding Banner on Website / App
+                                                </label>
+                                            </div>
+
+                                            {annShowBanner && (
+                                                <div className="flex items-center space-x-2 pl-6">
+                                                    <input
+                                                        type="checkbox"
+                                                        id="dismissibleCheck"
+                                                        checked={annDismissible}
+                                                        onChange={(e) => setAnnDismissible(e.target.checked)}
+                                                        className="w-3.5 h-3.5 text-primary rounded"
+                                                    />
+                                                    <label htmlFor="dismissibleCheck" className="text-[11px] text-muted-foreground cursor-pointer">
+                                                        Allow users to dismiss the banner (uncheck for critical lockouts)
+                                                    </label>
+                                                </div>
+                                            )}
+
+                                            {!editingAnnouncementId && (
+                                                <>
+                                                    <div className="flex items-start space-x-2">
+                                                        <input
+                                                            type="checkbox"
+                                                            id="inAppBlastCheck"
+                                                            checked={annSendInApp}
+                                                            onChange={(e) => setAnnSendInApp(e.target.checked)}
+                                                            className="w-4 h-4 mt-0.5 text-primary rounded"
+                                                        />
+                                                        <label htmlFor="inAppBlastCheck" className="text-xs font-medium cursor-pointer">
+                                                            Send as In-App Notification (Bell & Notifications List)
+                                                        </label>
+                                                    </div>
+
+                                                    <div className="flex items-start space-x-2">
+                                                        <input
+                                                            type="checkbox"
+                                                            id="pushBlastCheck"
+                                                            checked={annSendPush}
+                                                            onChange={(e) => setAnnSendPush(e.target.checked)}
+                                                            className="w-4 h-4 mt-0.5 text-primary rounded"
+                                                        />
+                                                        <label htmlFor="pushBlastCheck" className="text-xs font-medium cursor-pointer text-amber-700 dark:text-amber-400">
+                                                            Send as Mobile Push Notification (Device Status Bar Alert)
+                                                        </label>
+                                                    </div>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
 
@@ -829,24 +1082,30 @@ export default function NotificationCenterPage() {
                                         className="w-full bg-amber-600 hover:bg-amber-700 text-white gap-2 font-semibold"
                                     >
                                         {creatingAnnouncement ? <Loader2 className="w-4 h-4 animate-spin" /> : <Radio className="w-4 h-4" />}
-                                        Broadcast Live Announcement
+                                        {editingAnnouncementId
+                                            ? 'Save Announcement Changes'
+                                            : annShowBanner && (annSendInApp || annSendPush)
+                                                ? 'Publish Banner & Send Notification'
+                                                : annShowBanner
+                                                    ? 'Publish Top Banner'
+                                                    : 'Send Broadcast Notification'}
                                     </Button>
                                 </CardContent>
                             </Card>
                         </div>
 
-                        {/* Live Banner Preview (1 col) */}
+                        {/* Live Banner & Mobile Push Preview (1 col) */}
                         <div className="space-y-4">
                             <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                 Live Top Banner Preview
                             </div>
 
                             <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-md">
-                                <div className={`p-3 rounded-lg text-white text-xs space-y-2 shadow-sm ${
-                                    annType === 'maintenance' ? 'bg-amber-600' :
-                                    annType === 'critical' ? 'bg-rose-600' :
-                                    annType === 'warning' ? 'bg-amber-500 text-slate-950' :
-                                    annType === 'success' ? 'bg-emerald-600' : 'bg-indigo-600'
+                                <div className={`p-3 rounded-lg text-xs space-y-2 shadow-sm ${
+                                    annType === 'maintenance' ? 'bg-amber-600 text-white' :
+                                    annType === 'critical' ? 'bg-rose-600 text-white' :
+                                    annType === 'warning' ? 'bg-amber-400 text-slate-950' :
+                                    annType === 'success' ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'
                                 }`}>
                                     <div className="flex items-center justify-between font-bold">
                                         <div className="flex items-center gap-1.5">
@@ -854,7 +1113,7 @@ export default function NotificationCenterPage() {
                                              annType === 'critical' ? <ShieldAlert className="w-3.5 h-3.5" /> :
                                              annType === 'warning' ? <AlertTriangle className="w-3.5 h-3.5" /> :
                                              annType === 'success' ? <Sparkles className="w-3.5 h-3.5" /> : <Megaphone className="w-3.5 h-3.5" />}
-                                            <span className="uppercase text-[10px] tracking-wider bg-black/20 px-1.5 py-0.5 rounded">
+                                            <span className={`uppercase text-[10px] tracking-wider px-1.5 py-0.5 rounded ${annType === 'warning' ? 'bg-slate-950/15' : 'bg-black/20'}`}>
                                                 {annType}
                                             </span>
                                         </div>
@@ -868,17 +1127,33 @@ export default function NotificationCenterPage() {
                                     </p>
                                     {annActionUrl && (
                                         <div className="pt-1">
-                                            <span className="inline-block bg-white/20 px-2 py-0.5 rounded text-[10px] font-medium">
+                                            <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-medium ${annType === 'warning' ? 'bg-slate-950/15' : 'bg-white/20'}`}>
                                                 {annActionLabel || 'Learn More'} →
                                             </span>
                                         </div>
                                     )}
                                 </div>
 
+                                {annSendPush && !editingAnnouncementId && (
+                                    <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-1.5">
+                                        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                            <BellRing className="w-3 h-3 text-amber-500" />
+                                            Mobile Push Preview
+                                        </div>
+                                        <div className="text-xs font-semibold text-foreground">
+                                            {annTitle || 'Scheduled Maintenance Notice'}
+                                        </div>
+                                        <p className="text-[11px] text-muted-foreground line-clamp-3">
+                                            {annMessage || 'Services will be temporarily paused for routine server upgrades.'}
+                                        </p>
+                                    </div>
+                                )}
+
                                 <div className="text-[11px] text-muted-foreground bg-muted/30 p-2.5 rounded-lg space-y-1">
-                                    <div>• Target: <span className="font-semibold capitalize text-foreground">{annTarget}</span></div>
-                                    <div>• Platform: <span className="font-semibold capitalize text-foreground">{annPlatform}</span></div>
-                                    <div>• Push Blast: <span className="font-semibold text-foreground">{annSendPush ? 'Enabled' : 'Disabled'}</span></div>
+                                    <div>• Target: <span className="font-semibold capitalize text-foreground">{annTarget}</span> ({annPlatform})</div>
+                                    <div>• Top Banner: <span className="font-semibold text-foreground">{annShowBanner ? 'Enabled' : 'Off'}</span></div>
+                                    <div>• In-App Bell: <span className="font-semibold text-foreground">{annSendInApp && !editingAnnouncementId ? 'Enabled' : 'Off'}</span></div>
+                                    <div>• Mobile Push: <span className="font-semibold text-foreground">{annSendPush && !editingAnnouncementId ? 'Enabled' : 'Off'}</span></div>
                                 </div>
                             </div>
                         </div>
@@ -937,6 +1212,24 @@ export default function NotificationCenterPage() {
                                                         <div className="flex items-center justify-end gap-1.5">
                                                             <Button
                                                                 size="sm"
+                                                                variant="ghost"
+                                                                onClick={() => handleStartEditAnnouncement(ann)}
+                                                                className="h-7 w-7 p-0"
+                                                                title="Edit announcement"
+                                                            >
+                                                                <Pencil className="w-3.5 h-3.5" />
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                onClick={() => handleDuplicateAnnouncement(ann)}
+                                                                className="h-7 w-7 p-0"
+                                                                title="Duplicate as new draft"
+                                                            >
+                                                                <Copy className="w-3.5 h-3.5" />
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
                                                                 variant="outline"
                                                                 onClick={() => handleToggleAnnouncement(ann._id)}
                                                                 className="h-7 px-2 text-[11px] gap-1"
@@ -949,6 +1242,7 @@ export default function NotificationCenterPage() {
                                                                 variant="ghost"
                                                                 onClick={() => handleDeleteAnnouncement(ann._id)}
                                                                 className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
+                                                                title="Delete announcement"
                                                             >
                                                                 <Trash2 className="w-3.5 h-3.5" />
                                                             </Button>
@@ -1334,6 +1628,34 @@ export default function NotificationCenterPage() {
                 </div>
               </>
             )}
+
+            {/* Confirmation Dialog */}
+            <Dialog open={!!confirmDialog} onOpenChange={(open) => !open && setConfirmDialog(null)}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>{confirmDialog?.heading}</DialogTitle>
+                        <DialogDescription>{confirmDialog?.description}</DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" onClick={() => setConfirmDialog(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            variant={confirmDialog?.action === 'delete-ann' ? 'destructive' : 'default'}
+                            onClick={() => {
+                                const current = confirmDialog
+                                setConfirmDialog(null)
+                                if (!current) return
+                                if (current.action === 'broadcast') executeAnnouncementSubmit()
+                                else if (current.action === 'bulk') executeBulkSend()
+                                else if (current.action === 'delete-ann' && current.id) executeDeleteAnnouncement(current.id)
+                            }}
+                        >
+                            Confirm
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

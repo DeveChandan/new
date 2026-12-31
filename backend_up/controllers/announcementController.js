@@ -98,11 +98,21 @@ const createAnnouncement = async (req, res) => {
             actionLabel = 'Learn More',
             startDate,
             endDate,
+            showBanner = true,
+            sendInApp,
             sendPush = false
         } = req.body;
 
+        const shouldShowBanner = Boolean(showBanner);
+        const shouldSendInApp = sendInApp !== undefined ? Boolean(sendInApp) : Boolean(sendPush);
+        const shouldSendPush = Boolean(sendPush);
+
         if (!title || !message) {
             return res.status(400).json({ success: false, message: 'Title and message are required' });
+        }
+
+        if (!shouldShowBanner && !shouldSendInApp && !shouldSendPush) {
+            return res.status(400).json({ success: false, message: 'Select at least one delivery option (Banner, In-App, or Mobile Push)' });
         }
 
         const announcement = await Announcement.create({
@@ -111,29 +121,32 @@ const createAnnouncement = async (req, res) => {
             type,
             targetAudience,
             platform,
-            isActive: true,
+            isActive: shouldShowBanner,
             isDismissible,
             actionUrl,
             actionLabel,
             startDate: startDate ? new Date(startDate) : new Date(),
             endDate: endDate ? new Date(endDate) : undefined,
-            sendPush,
+            sendPush: shouldSendPush,
             createdBy: req.user._id
         });
 
-        // 1. Broadcast real-time event via Socket.IO
-        try {
-            const io = getIo();
-            io.emit('announcement:active', announcement);
-        } catch (socketErr) {
-            console.warn('[AnnouncementController] Socket broadcast error:', socketErr.message);
+        // 1. Broadcast real-time banner event via Socket.IO only if banner is enabled
+        if (shouldShowBanner) {
+            try {
+                const io = getIo();
+                io.emit('announcement:active', announcement);
+            } catch (socketErr) {
+                console.warn('[AnnouncementController] Socket broadcast error:', socketErr.message);
+            }
         }
 
-        // 2. If sendPush is true, dispatch notifications to all target users in batches
+        // 2. Dispatch In-App and/or Mobile Push notifications to target users in batches
         let totalRecipients = 0;
         let inAppSent = 0;
+        let pushSent = 0;
 
-        if (sendPush) {
+        if (shouldSendInApp || shouldSendPush) {
             const userQuery = {};
             if (targetAudience !== 'all') {
                 userQuery.role = targetAudience;
@@ -147,15 +160,26 @@ const createAnnouncement = async (req, res) => {
                 const batch = recipients.slice(i, i + batchSize);
                 await Promise.allSettled(batch.map(async (u) => {
                     try {
-                        await notificationService.createAndSend({
+                        const notifPayload = {
                             userId: u._id,
                             userRole: u.role,
                             type: 'system',
                             title,
                             message,
                             actionUrl: actionUrl || null
-                        });
-                        inAppSent++;
+                        };
+
+                        let savedNotif = notifPayload;
+                        if (shouldSendInApp) {
+                            savedNotif = await notificationService.createNotification(notifPayload);
+                            notificationService.sendNotification(u._id, savedNotif);
+                            inAppSent++;
+                        }
+
+                        if (shouldSendPush) {
+                            await notificationService.sendPushNotification(u._id, savedNotif);
+                            pushSent++;
+                        }
                     } catch (e) {
                         // ignore individual failures
                     }
@@ -165,7 +189,7 @@ const createAnnouncement = async (req, res) => {
             announcement.pushDeliveryStats = {
                 totalRecipients,
                 inAppSent,
-                pushSent: inAppSent
+                pushSent
             };
             await announcement.save();
         }

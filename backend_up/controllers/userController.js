@@ -1316,7 +1316,7 @@ const unlockWorkerProfile = async (req, res) => {
 
     // Get full worker profile with contact details (excluding password/bankDetails)
     const worker = await User.findById(workerId)
-      .select('+mobile +email -password -bankDetails');
+      .select('-password -bankDetails');
 
     if (!worker) {
       return res.status(404).json({ message: 'Worker not found' });
