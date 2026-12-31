@@ -151,7 +151,7 @@ const createAnnouncement = async (req, res) => {
                             userId: u._id,
                             userRole: u.role,
                             type: 'system',
-                            title: `[Service Notice] ${title}`,
+                            title,
                             message,
                             actionUrl: actionUrl || null
                         });

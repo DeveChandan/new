@@ -240,11 +240,12 @@ export default function AdminPaymentsPage() {
                             variant="outline"
                             size="icon"
                             className="rounded-full"
-                            onClick={() => {
-                              const url = invoice.pdfUrl.startsWith('http')
-                                ? invoice.pdfUrl
-                                : `${API_ROOT_URL}${invoice.pdfUrl.startsWith('/') ? '' : '/'}${invoice.pdfUrl}`;
-                              window.open(url, '_blank');
+                            onClick={async () => {
+                              try {
+                                await apiClient.viewInvoice(invoice._id);
+                              } catch (err: unknown) {
+                                toast.error(err instanceof Error ? err.message : 'Failed to open invoice PDF');
+                              }
                             }}
                           >
                             <FileText className="h-4 w-4" />

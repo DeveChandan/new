@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
+import { usePathname } from "next/navigation"
 import { apiClient } from "@/lib/api"
 import {
   Wrench,
@@ -30,6 +31,8 @@ interface Announcement {
 }
 
 export default function AnnouncementBanner() {
+  const pathname = usePathname()
+  const isAdminRoute = /^\/(?:[a-z]{2}\/)?admin(?:\/|$)/.test(pathname || "")
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [dismissedIds, setDismissedIds] = useState<string[]>([])
 
@@ -130,7 +133,7 @@ export default function AnnouncementBanner() {
   }
 
   return (
-    <div className="relative z-30 w-full flex flex-col space-y-1">
+    <div className={`relative z-30 w-full flex flex-col space-y-1 ${isAdminRoute ? "lg:pl-64" : ""}`}>
       {visibleAnnouncements.map((announcement) => {
         const theme = getTypeStyles(announcement.type)
 
